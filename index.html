@@ -11609,6 +11609,63 @@
             return primaryCat;
         }
 
+        // 소방시설법 시행령 별표2 (PDF p.5·p.7):
+        // 건축물대장(건축법)상 바닥면적 500㎡ 미만 종교집회장은 '제2종근린생활시설'로 등재되나,
+        // 소방시설법상 바닥면적 합계 300㎡ 이상 종교집회장(교회·성당·사찰·기도원 등)은 '종교시설'에 해당
+        function isReligiousFacilityByFireLaw(mainPurps, etcPurps, bldNm, dongNm, totArea, flrItems, combinedContext = '') {
+            const RELIGION_RE = /종교시설|종교집회장|종교|교회|성당|사찰|기도원|예배당|수녀원|수도원|봉안당/;
+            const mainStr = String(mainPurps || '').trim();
+            const etcStr = String(etcPurps || '').trim();
+            const nameStr = `${bldNm || ''} ${dongNm || ''}`.trim();
+            const areaNum = parseFloat(String(totArea || '0').replace(/[^0-9.]/g, '')) || 0;
+
+            if (RELIGION_RE.test(mainStr)) return true;
+
+            const isCommOrEmpty = !mainStr || /근린생활|근생/.test(mainStr);
+            if (!isCommOrEmpty) return false;
+
+            let religionFlrArea = 0;
+            let totalNonRoofFlrArea = 0;
+            let hasReligionInFlr = false;
+            if (Array.isArray(flrItems) && flrItems.length > 0) {
+                flrItems.forEach(f => {
+                    const gb = String(f.flrGbCd || '').trim();
+                    const gbNm = String(f.flrGbCdNm || '').trim();
+                    if (gb === '30' || gbNm.includes('옥탑')) return;
+                    const fArea = parseFloat(String(f.area || '0').replace(/[^0-9.]/g, '')) || 0;
+                    const fPurps = `${f.mainPurpsCdNm || ''} ${f.etcPurps || ''}`.trim();
+                    totalNonRoofFlrArea += fArea;
+                    if (RELIGION_RE.test(fPurps)) {
+                        hasReligionInFlr = true;
+                        religionFlrArea += fArea;
+                    }
+                });
+            }
+
+            if (hasReligionInFlr && religionFlrArea >= 300) return true;
+
+            const hasReligionInEtc = RELIGION_RE.test(etcStr);
+            const hasReligionInName = RELIGION_RE.test(nameStr);
+            const hasReligionInCtx = RELIGION_RE.test(String(combinedContext || ''));
+            if (hasReligionInEtc || hasReligionInName || (!hasReligionInFlr && hasReligionInCtx)) {
+                if (hasReligionInFlr && religionFlrArea > 0 && religionFlrArea < 300) {
+                    if (hasReligionInName && areaNum >= 300) {
+                        const nonChurchCommercialArea = flrItems.reduce((acc, f) => {
+                            const fp = `${f.mainPurpsCdNm || ''} ${f.etcPurps || ''}`;
+                            if (!RELIGION_RE.test(fp) && /음식점|점포|소매점|슈퍼마켓|의원|약국|미용|이용원|세탁소|노래연습|당구장|PC방|고시원|학원/.test(fp)) {
+                                return acc + (parseFloat(String(f.area || '0').replace(/[^0-9.]/g, '')) || 0);
+                            }
+                            return acc;
+                        }, 0);
+                        if (nonChurchCommercialArea < totalNonRoofFlrArea * 0.5) return true;
+                    }
+                    return false;
+                }
+                if (areaNum >= 300 || areaNum === 0) return true;
+            }
+            return false;
+        }
+
         function evaluateSprinklerForFacilityModal(mainPurpsCdNm, etcPurps, useAprDay, grndFlrCnt, totArea, combinedContext, bldNameHint, ledgerType, archArea = 0, flrItems = null, extraMeta = null) {
             let ymd = parseInt(String(useAprDay || '').replace(/\D/g, '').substring(0, 8), 10) || 0;
             const isUnknownDate = (ymd < 19000101);
@@ -11721,6 +11778,11 @@
                 flrUsageStrings,
                 flrItems
             );
+
+            // 근린생활시설로 등재된 300㎡ 이상 종교집회장(교회·성당·사찰 등) -> 소방시설법상 종교시설 보정
+            if ((primaryCat === 'comm' || !primaryCat) && isReligiousFacilityByFireLaw(primaryPurpsStr, etcPurpsStr, bldNameHint, dongNmMeta, totalAreaNum, flrItems, combinedContext)) {
+                primaryCat = 'religion';
+            }
 
             // 복합건축물 판별 (소방시설법 시행령 별표2: 1개 건축물에 2개 이상 주된 특정소방대상물 용도 혼재)
             // 부속용도(주차장·기계실·전기실·관리사무소·경비실·계단실·주민공동시설·경로당 등)는 복합 용도 산정에서 제외
@@ -12356,6 +12418,11 @@
                 flrUsageStrings,
                 flrItems
             );
+
+            // 근린생활시설로 등재된 300㎡ 이상 종교집회장(교회·성당·사찰 등) -> 소방시설법상 종교시설 보정
+            if ((primaryCat === 'comm' || !primaryCat) && isReligiousFacilityByFireLaw(primaryPurpsStr, etcPurpsStr, bldNameHint || it.bldNm || '', it.dongNm || '', totArea, flrItems, combinedContext)) {
+                primaryCat = 'religion';
+            }
 
             // 단독주택(다가구·다중주택 포함)은 특정소방대상물 미해당
             if (primaryCat === 'detached') {
@@ -18885,6 +18952,11 @@
                     return '오피스텔';
                 }
 
+                // 0-1-c) 제2종근린생활시설로 등재된 300㎡ 이상 종교집회장(교회·성당·사찰 등) -> 소방시설법상 '종교시설'
+                if (isReligiousFacilityByFireLaw(mainPurps, etcPurps, bldNm, dongNm, totArea, flrItems, combinedContext)) {
+                    return '종교시설';
+                }
+
                 // 0-2) 근생시설 + 단독/다가구주택 복합 용도 (상가주택 등 일반건축물) -> '일반건축물'
                 if (hasCommInBld && hasSingleHouseInBld && !/도시형\s*생활\s*주택|아파트|오피스텔/.test(mergedPurps)) {
                     return '일반건축물';
@@ -21940,6 +22012,16 @@
                             cTable.style.flex = 'none';
                             cTable.style.overflow = 'visible';
                         }
+
+                        // 그림파일 저장 시 층수 칸의 +, - 버튼 숨김 처리
+                        clonedDoc.querySelectorAll('.btn-add, .btn-del').forEach(btn => {
+                            const parent = btn.parentElement;
+                            if (parent && parent.querySelector('.btn-add') && parent.querySelector('.btn-del')) {
+                                parent.style.setProperty('display', 'none', 'important');
+                            } else {
+                                btn.style.setProperty('display', 'none', 'important');
+                            }
+                        });
 
                         clonedDoc.querySelectorAll('.smart-textarea').forEach(ta => ta.style.display = 'none');
                         clonedDoc.querySelectorAll('.smart-overlay').forEach(ov => {
