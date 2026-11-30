@@ -1656,8 +1656,8 @@
             border-radius: 4px;
         }
         .casualty-table {
-            width: 100%;
-            min-width: 800px;
+            width: max-content;
+            min-width: 100%;
             border-collapse: collapse;
             font-family: 'Pretendard', sans-serif;
             text-align: center;
@@ -1748,6 +1748,7 @@
         }
         .cas-tbl-input {
             width: 100%;
+            min-width: 0;
             height: 26px;
             border: 1px solid transparent;
             outline: none;
@@ -2815,14 +2816,14 @@
                             <thead>
                                 <tr>
                                     <th rowspan="2" class="th-cas-no" style="width: 36px;">연번</th>
-                                    <th rowspan="2" style="width: 110px;">성명<br><span style="font-size: 10px; font-weight: 600;">(국적)</span></th>
-                                    <th rowspan="2" style="width: 110px;">성별/연령</th>
-                                    <th rowspan="2" style="width: 110px;">발견<br>장소</th>
+                                    <th rowspan="2" data-cas-col="name" style="width: 110px;">성명<br><span style="font-size: 10px; font-weight: 600;">(국적)</span></th>
+                                    <th rowspan="2" data-cas-col="gender" style="width: 110px;">성별/연령</th>
+                                    <th rowspan="2" data-cas-col="loc" style="width: 110px;">발견<br>장소</th>
                                     <th colspan="4" style="background: #e2e8f0;">중증도 분류<br><span style="font-size: 9.5px; font-weight: 600;">(해당란 ✓)</span></th>
-                                    <th rowspan="2" style="width: 110px;">주증상<br><span style="font-size: 10px; font-weight: 600;">(손상원인)</span></th>
+                                    <th rowspan="2" data-cas-col="symptom" style="width: 130px;">주증상<br><span style="font-size: 10px; font-weight: 600;">(손상원인)</span></th>
                                     <th colspan="2" style="width: 78px; background: #e2e8f0;">이송여부</th>
-                                    <th rowspan="2" style="width: 110px;">이송병원</th>
-                                    <th rowspan="2" style="width: 110px;">비고</th>
+                                    <th rowspan="2" data-cas-col="hosp" style="width: 110px;">이송병원</th>
+                                    <th rowspan="2" data-cas-col="remarks" style="width: 110px;">비고</th>
                                     <th rowspan="2" class="cas-no-print" style="width: 34px;">삭제</th>
                                 </tr>
                                 <tr>
@@ -4572,6 +4573,61 @@
             }
         }
 
+        // 사상자 이송현황 입력 텍스트 길이에 맞춰 각 열 너비를 좌우로 유동 확장
+        const CASUALTY_COL_MIN_WIDTHS = {
+            name: 110,
+            gender: 110,
+            loc: 110,
+            symptom: 130,
+            hosp: 110,
+            remarks: 110
+        };
+        let _casMeasureSpan = null;
+        function measureCasualtyInputTextWidth(inp) {
+            const s = String((inp && inp.value) || '');
+            if (!s) return 0;
+            if (!_casMeasureSpan) {
+                _casMeasureSpan = document.createElement('span');
+                _casMeasureSpan.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;white-space:pre;pointer-events:none;padding:0;margin:0;border:0;';
+                document.body.appendChild(_casMeasureSpan);
+            }
+            if (inp && window.getComputedStyle) {
+                const cs = window.getComputedStyle(inp);
+                _casMeasureSpan.style.fontFamily = cs.fontFamily;
+                _casMeasureSpan.style.fontSize = cs.fontSize;
+                _casMeasureSpan.style.fontWeight = cs.fontWeight;
+                _casMeasureSpan.style.letterSpacing = cs.letterSpacing;
+            } else {
+                _casMeasureSpan.style.font = "700 12px 'Pretendard', -apple-system, sans-serif";
+            }
+            _casMeasureSpan.textContent = s;
+            const rectW = Math.ceil(_casMeasureSpan.getBoundingClientRect().width);
+            // iOS/WebKit 입력창 내부 패딩·테두리·커서 여유폭(+24px) 확보하여 끝글자 잘림 완전 차단
+            return rectW + 24;
+        }
+        function syncCasualtyColumnWidths() {
+            const tbl = document.getElementById('casualtyMainTable');
+            if (!tbl) return;
+            Object.entries(CASUALTY_COL_MIN_WIDTHS).forEach(([colKey, baseW]) => {
+                const inputs = tbl.querySelectorAll(`.cas-in-${colKey}`);
+                let maxTextW = 0;
+                inputs.forEach(inp => {
+                    const w = measureCasualtyInputTextWidth(inp);
+                    if (w > maxTextW) maxTextW = w;
+                });
+                const targetW = Math.max(baseW, maxTextW);
+                const th = tbl.querySelector(`th[data-cas-col="${colKey}"]`);
+                if (th) {
+                    th.style.width = `${targetW}px`;
+                    th.style.minWidth = `${targetW}px`;
+                }
+                inputs.forEach(inp => {
+                    inp.style.width = '100%';
+                    inp.style.minWidth = (maxTextW > baseW) ? `${maxTextW - 2}px` : '0';
+                });
+            });
+        }
+
         function renderCasualtyTable() {
             if (!casualtyTableBody) return;
             casualtyTableBody.innerHTML = '';
@@ -4590,18 +4646,18 @@
 
                 tr.innerHTML = `
                     <td class="td-cas-no">${rowNo}</td>
-                    <td><input type="text" class="cas-tbl-input cas-in-name" value="${row.name || ''}" placeholder="이름" autocomplete="off"></td>
-                    <td><input type="text" class="cas-tbl-input cas-in-gender" value="${row.genderAge || ''}" placeholder="남성/30대" autocomplete="off"></td>
-                    <td><input type="text" class="cas-tbl-input cas-in-loc" value="${row.location || ''}" placeholder="발견장소" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-name" value="${row.name || ''}" placeholder="이름" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-gender" value="${row.genderAge || ''}" placeholder="남성/30대" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-loc" value="${row.location || ''}" placeholder="발견장소" autocomplete="off"></td>
                     <td class="cas-cell-toggle ${isCrit ? 'is-checked-critical' : ''}" data-sev="critical" title="긴급 선택">${isCrit ? '✓' : ''}</td>
                     <td class="cas-cell-toggle ${isUrg ? 'is-checked-urgent' : ''}" data-sev="urgent" title="응급 선택">${isUrg ? '✓' : ''}</td>
                     <td class="cas-cell-toggle ${isNonUrg ? 'is-checked-nonurgent' : ''}" data-sev="nonUrgent" title="비응급 선택">${isNonUrg ? '✓' : ''}</td>
                     <td class="cas-cell-toggle ${isDead ? 'is-checked-dead' : ''}" data-sev="dead" title="사망 선택">${isDead ? '✓' : ''}</td>
-                    <td><input type="text" class="cas-tbl-input cas-in-symptom" value="${row.symptom || ''}" placeholder="주증상" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-symptom" value="${row.symptom || ''}" placeholder="주증상" autocomplete="off"></td>
                     <td class="cas-cell-toggle ${isTrans ? 'is-checked-trans' : ''}" data-trans="transported" title="이송 선택">${isTrans ? '✓' : ''}</td>
                     <td class="cas-cell-toggle ${isNotTrans ? 'is-checked-not-trans' : ''}" data-trans="notTransported" title="미이송 선택">${isNotTrans ? '✓' : ''}</td>
-                    <td><input type="text" class="cas-tbl-input cas-in-hosp" value="${row.hospital || ''}" placeholder="병원명" autocomplete="off"></td>
-                    <td><input type="text" class="cas-tbl-input cas-in-remarks" value="${row.remarks || ''}" placeholder="비고" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-hosp" value="${row.hospital || ''}" placeholder="병원명" autocomplete="off"></td>
+                    <td><input type="text" size="1" class="cas-tbl-input cas-in-remarks" value="${row.remarks || ''}" placeholder="비고" autocomplete="off"></td>
                     <td class="cas-no-print"><button type="button" class="cas-del-row-btn" title="해당 행 삭제">&times;</button></td>
                 `;
 
@@ -4609,6 +4665,7 @@
                 const nameInp = tr.querySelector('.cas-in-name');
                 nameInp.addEventListener('input', (e) => {
                     row.name = e.target.value;
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
@@ -4619,6 +4676,7 @@
                         if (masked && masked !== nameInp.value) {
                             nameInp.value = masked;
                             row.name = masked;
+                            syncCasualtyColumnWidths();
                             calculateCasualtyStats();
                             saveCurrentTabData();
                         }
@@ -4630,27 +4688,32 @@
                 genderInp.addEventListener('input', (e) => {
                     row.genderAge = e.target.value;
                     updateGenderInputStyle(genderInp, row.genderAge);
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
 
                 tr.querySelector('.cas-in-loc').addEventListener('input', (e) => {
                     row.location = e.target.value;
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
                 tr.querySelector('.cas-in-symptom').addEventListener('input', (e) => {
                     row.symptom = e.target.value;
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
                 tr.querySelector('.cas-in-hosp').addEventListener('input', (e) => {
                     row.hospital = e.target.value;
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
                 tr.querySelector('.cas-in-remarks').addEventListener('input', (e) => {
                     row.remarks = e.target.value;
+                    syncCasualtyColumnWidths();
                     calculateCasualtyStats();
                     saveCurrentTabData();
                 });
@@ -4702,6 +4765,7 @@
 
                 casualtyTableBody.appendChild(tr);
             });
+            syncCasualtyColumnWidths();
 
 
         }
@@ -12402,8 +12466,9 @@
             }
             if (spEval && spEval.text) {
                 const spLabel = spEval.text.includes('간이') ? '간이스프링클러설비' : '스프링클러설비';
+                const spStatusTxt = spEval.text.includes('(해당 층)') ? '⚠️ 스프링클러 확인필요 (해당 층)' : spEval.text;
                 const spDetailBody = String(spEval.detail || '').replace(/^적용기준:\s*/, '').trim();
-                const spCombined = spDetailBody ? `${spDetailBody} · ${spEval.text}` : spEval.text;
+                const spCombined = spDetailBody ? `${spDetailBody} · ${spStatusTxt}` : spStatusTxt;
                 addItem('extinguish', spLabel, spCombined);
             }
             if (!isGasFacility) {
@@ -13385,7 +13450,17 @@
                     return;
                 }
                 if (cleanSpText) {
-                    if (cleanSpText.includes('간이')) {
+                    if ((cleanSpText.includes('(해당 층)') || cleanSpText.includes('확인필요')) && mode !== 'confirmed_floor') {
+                        spCard.style.background = '#fffbeb';
+                        spCard.style.borderColor = '#f59e0b';
+                        spIcon.textContent = '⚠️';
+                        spPill.style.background = '#d97706';
+                        spPill.textContent = '확인필요';
+                        spText.style.color = '#92400e';
+                        spDetail.style.color = '#b45309';
+                        spText.textContent = '스프링클러 확인필요 (해당 층)';
+                        spDetail.textContent = finalDetail || '';
+                    } else if (cleanSpText.includes('간이')) {
                         spCard.style.background = '#f0fdfa';
                         spCard.style.borderColor = '#0d9488';
                         spIcon.textContent = '💧';
@@ -13393,6 +13468,8 @@
                         spPill.textContent = '간이스프링클러';
                         spText.style.color = '#0f766e';
                         spDetail.style.color = '#0f766e';
+                        spText.textContent = cleanSpText;
+                        spDetail.textContent = finalDetail || '';
                     } else {
                         spCard.style.background = '#ecfdf5';
                         spCard.style.borderColor = '#10b981';
@@ -13401,9 +13478,9 @@
                         spPill.textContent = '스프링클러 설치';
                         spText.style.color = '#065f46';
                         spDetail.style.color = '#047857';
+                        spText.textContent = cleanSpText;
+                        spDetail.textContent = finalDetail || '';
                     }
-                    spText.textContent = cleanSpText;
-                    spDetail.textContent = finalDetail || '';
                 } else if (mode === 'flr_unavailable') {
                     spCard.style.background = '#fffbeb';
                     spCard.style.borderColor = '#f59e0b';
@@ -13485,10 +13562,40 @@
                     }
                     return;
                 }
-                applySprinklerCardStyle(latestLawSp.text, latestLawSp.detail, 'final');
+                const evaluateSelectedFloorForPartialSp = () => {
+                    const txt = String(latestLawSp.text || '');
+                    if (!txt.includes('(해당 층)')) return false;
+                    const tbody = document.getElementById('bldLedgerFloorBody');
+                    if (!tbody) return false;
+                    const hlRows = Array.from(tbody.querySelectorAll('tr.is-flr-highlighted'));
+                    if (hlRows.length === 0) return false;
+                    // 동일 층(B1, F4 등) 여러 행의 바닥면적 합산 맵 계산
+                    const areaByGroup = new Map();
+                    tbody.querySelectorAll('tr[data-flr-group]').forEach(r => {
+                        const grp = r.getAttribute('data-flr-group') || '';
+                        const a = parseFloat(r.getAttribute('data-flr-area') || '0') || 0;
+                        if (grp) areaByGroup.set(grp, (areaByGroup.get(grp) || 0) + a);
+                    });
+                    const isAptStrict = String(latestLawSp.detail || '').includes('공동주택') && !/연립|다세대|기숙사/.test(`${it.mainPurpsCdNm || ''} ${it.etcPurps || ''}`);
+                    return hlRows.some(r => {
+                        const isRoof = r.getAttribute('data-flr-roof') === '1';
+                        if (isRoof) return false;
+                        const isSub = r.getAttribute('data-flr-sub') === '1';
+                        const flrNum = parseFloat(r.getAttribute('data-flr-num') || '0') || 0;
+                        const grp = r.getAttribute('data-flr-group') || '';
+                        const grpArea = areaByGroup.get(grp) || (parseFloat(r.getAttribute('data-flr-area') || '0') || 0);
+                        if (grpArea < 1000) return false;
+                        if (isAptStrict) return (!isSub && flrNum >= 4);
+                        return (isSub || flrNum >= 4);
+                    });
+                };
+                const isFloorConfirmed = evaluateSelectedFloorForPartialSp();
+                applySprinklerCardStyle(latestLawSp.text, latestLawSp.detail, isFloorConfirmed ? 'confirmed_floor' : 'final');
                 if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
                     currentFacilitySelectedBld.sprinklerText = latestLawSp.text;
                     currentFacilitySelectedBld.sprinklerDetail = latestLawSp.detail;
+                    currentFacilitySelectedBld.sprinklerConfirmedFloor = isFloorConfirmed;
+                    currentFacilitySelectedBld.refreshPartialFloorSprinkler = renderCombinedSprinklerCard;
                 }
             };
 
@@ -13628,10 +13735,15 @@
                                 purpDisplay = ePurp.includes(mPurp) ? ePurp : `${mPurp}(${ePurp})`;
                             }
                             const fArea = formatAreaVal(f.area, false);
+                            const fAreaNum = parseFloat(String(f.area || '0').replace(/[^0-9.]/g, '')) || 0;
+                            const fFlrNoNum = parseFloat(f.flrNo || '0') || (String(flrNoNm).match(/(\d+)/) ? parseFloat(String(flrNoNm).match(/(\d+)/)[1]) : 0);
+                            const fIsSub = (String(f.flrGbCd || '').trim() === '10' || gbNm.includes('지하'));
+                            const fIsRoof = (String(f.flrGbCd || '').trim() === '30' || gbNm.includes('옥탑'));
+                            const fFlrKey = fIsRoof ? `R${fFlrNoNum}` : `${fIsSub ? 'B' : 'F'}${fFlrNoNum}`;
                             const rowKey = `${idx}|${gbNm}|${flrNoNm}|${fArea}`;
                             const isHl = savedHighlightSet && savedHighlightSet.has(rowKey);
                             return `
-                                <tr data-flr-key="${rowKey.replace(/"/g, '&quot;')}"${isHl ? ' class="is-flr-highlighted"' : ''}>
+                                <tr data-flr-key="${rowKey.replace(/"/g, '&quot;')}" data-flr-group="${fFlrKey}" data-flr-sub="${fIsSub ? '1' : '0'}" data-flr-roof="${fIsRoof ? '1' : '0'}" data-flr-num="${fFlrNoNum}" data-flr-area="${fAreaNum}"${isHl ? ' class="is-flr-highlighted"' : ''}>
                                     <td>${gbNm}</td>
                                     <td>${flrNoNm}</td>
                                     <td>${fStrct}</td>
@@ -14629,6 +14741,9 @@
                     else set.delete(rKey);
                     saveCurrentTabData();
                 }
+                if (currentFacilitySelectedBld && typeof currentFacilitySelectedBld.refreshPartialFloorSprinkler === 'function') {
+                    currentFacilitySelectedBld.refreshPartialFloorSprinkler();
+                }
             });
         }
         let facilityModalMode = 'facility'; // 'facility' (터널·대교·지하철역 전용) | 'building' (도로명주소 건축물·소방시설 전용)
@@ -14798,9 +14913,9 @@
                     totArea,
                     useAprDay,
                     currentFacilitySelectedBld.statusLabel || '건축물대장 반영',
-                    currentFacilitySelectedBld.sprinklerText || '',
+                    (((currentFacilitySelectedBld.sprinklerText || '').includes('(해당 층)') || (currentFacilitySelectedBld.sprinklerText || '').includes('확인필요')) && !currentFacilitySelectedBld.sprinklerConfirmedFloor) ? '' : (currentFacilitySelectedBld.sprinklerText || ''),
                     ledgerType,
-                    currentFacilitySelectedBld.sprinklerDetail || '',
+                    (((currentFacilitySelectedBld.sprinklerText || '').includes('(해당 층)') || (currentFacilitySelectedBld.sprinklerText || '').includes('확인필요')) && !currentFacilitySelectedBld.sprinklerConfirmedFloor) ? '' : (currentFacilitySelectedBld.sprinklerDetail || ''),
                     it.mainPurpsCdNm || '',
                     it.etcPurps || ''
                 );
@@ -15269,9 +15384,9 @@
                                     cModal.style.overflow = 'visible';
                                 }
                                 if (cTarget) {
-                                    cTarget.style.width = '960px';
-                                    cTarget.style.maxWidth = '960px';
-                                    cTarget.style.minWidth = '960px';
+                                    cTarget.style.width = 'max-content';
+                                    cTarget.style.maxWidth = 'none';
+                                    cTarget.style.minWidth = '1060px';
                                     cTarget.style.height = 'auto';
                                     cTarget.style.maxHeight = 'none';
                                     cTarget.style.overflow = 'visible';
@@ -15279,16 +15394,17 @@
                                     cTarget.style.background = '#ffffff';
                                 }
                                 if (cWrap) {
-                                    cWrap.style.width = '100%';
+                                    cWrap.style.width = 'max-content';
+                                    cWrap.style.minWidth = '100%';
                                     cWrap.style.height = 'auto';
                                     cWrap.style.maxHeight = 'none';
                                     cWrap.style.overflow = 'visible';
                                     cWrap.style.border = '1.5px solid #0f172a';
                                 }
                                 if (cTable) {
-                                    cTable.style.width = '100%';
-                                    cTable.style.minWidth = '0';
-                                    cTable.style.maxWidth = '100%';
+                                    cTable.style.width = 'max-content';
+                                    cTable.style.minWidth = '100%';
+                                    cTable.style.maxWidth = 'none';
                                 }
 
                                 // 1. 화면 전용 삭제 열 제거 (표 본문 10개 행은 모두 그대로 유지)
@@ -15299,7 +15415,8 @@
                                     const val = inp.value || '';
                                     const div = clonedDoc.createElement('div');
                                     div.textContent = val;
-                                    div.style.cssText = 'width: 100%; min-height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; text-align: center; color: ' + (inp.style.color || '#0f172a') + ';';
+                                    const minW = inp.style.minWidth || '0px';
+                                    div.style.cssText = 'width: 100%; min-width: ' + minW + '; min-height: 24px; padding: 0 4px; white-space: nowrap; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; text-align: center; color: ' + (inp.style.color || '#0f172a') + ';';
                                     inp.parentNode.replaceChild(div, inp);
                                 });
                             }
@@ -18948,8 +19065,10 @@
             const finalArea = (totArea || '').toString().replace(/[^0-9.]/g, '');
             const finalApr = (useAprDay || '').toString().replace(/\D/g, '').substring(0, 8);
 
-            // 스프링클러 정보 뒤의 괄호 내용(예: (업무시설 6층이상 모든층) 등) 완전 제거 후 단일 반영
-            const cleanSp = (sprinklerInfo || '').replace(/,\s*\d{2,4}(?:년|\.)\s*\d{1,2}(?:월|\.)\s*\d{1,2}일?(?:\s*시행|\s*개정|\s*소급)?/g, '').trim();
+            // '확인필요' 판정(또는 미확인 '(해당 층)')은 보고서에 기재하지 않음; 층별현황에서 확인된 경우만 허용
+            const rawSpTrim = (sprinklerInfo || '').trim();
+            const isPartialFloorSp = rawSpTrim.includes('확인필요') || (rawSpTrim.includes('(해당 층)') && !(currentFacilitySelectedBld && currentFacilitySelectedBld.sprinklerConfirmedFloor));
+            const cleanSp = isPartialFloorSp ? '' : rawSpTrim.replace(/,\s*\d{2,4}(?:년|\.)\s*\d{1,2}(?:월|\.)\s*\d{1,2}일?(?:\s*시행|\s*개정|\s*소급)?/g, '').trim();
             const spSuffix = cleanSp ? ` · 💦${cleanSp}` : '';
             const statusMsg = `✓ 조회완료 (${statusLabel || '표제부 반영'}${spSuffix})`;
 
