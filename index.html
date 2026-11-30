@@ -11704,6 +11704,10 @@
             let maxSubArea = 0;
             let maxSingleFlrArea = 0;
             let commAreaSum = 0;
+            let religionAreaSum = 0;
+            let cultureAreaSum = 0;
+            let sportsAreaSum = 0;
+            let nonAccessoryFlrAreaSum = 0;
             const flrAreaByKey = new Map();
 
             if (Array.isArray(flrItems) && flrItems.length > 0) {
@@ -11724,8 +11728,22 @@
                     } else if (area > maxSingleFlrArea) {
                         maxSingleFlrArea = area;
                     }
-                    if (/근린생활|의원|치과|한의원|음식점|고시원|소매점|학원|독서실|체력단련|산후조리|조산원/.test(pStr)) {
-                        commAreaSum += area;
+                    if (!isRoof) {
+                        if (/근린생활|의원|치과|한의원|음식점|고시원|소매점|학원|독서실|체력단련|산후조리|조산원/.test(pStr)) {
+                            commAreaSum += area;
+                        }
+                        if (/종교시설|종교집회장|종교|교회|성당|사찰|기도원|예배당|수녀원|수도원|봉안당/.test(pStr)) {
+                            religionAreaSum += area;
+                        }
+                        if (/문화\s*및\s*집회|문화집회|공연장|집회장|관람장|전시장|영화상영관|극장|예식장/.test(pStr)) {
+                            cultureAreaSum += area;
+                        }
+                        if (/운동시설|체육관|운동장|수영장|볼링장|골프|테니스장|탁구장|체력단련장|헬스장|당구장/.test(pStr)) {
+                            sportsAreaSum += area;
+                        }
+                        if (!/주차장|차고|기계실|전기실|발전실|변전실|펌프실|보일러실|물탱크|계단실|복도|화장실|창고|주택|사택|목사관|관리실|경비실/.test(pStr)) {
+                            nonAccessoryFlrAreaSum += area;
+                        }
                     }
                 });
                 flrAreaByKey.forEach((sumArea, flrKey) => {
@@ -11957,9 +11975,15 @@
                     (isCulture && /동물원|식물원|동·식물원/.test(subPurps)) ||
                     (isReligion && isWoodenStrct) ||
                     (isSports && /물놀이|수영장|워터파크/.test(subPurps));
-                if (!isExcludedFrom460 && totalAreaNum >= 460) {
+                // 소방시설법 시행령 별표4·별표7: '04.5.30 시행, 건물 전체 연면적이 아닌 '해당 용도 바닥면적 합계'(4.6㎡×100명=460㎡) 기준
+                const hasFlrDataFor460 = Array.isArray(flrItems) && flrItems.length > 0;
+                const specificUsageArea = isReligion ? religionAreaSum : (isCulture ? cultureAreaSum : sportsAreaSum);
+                const usageAreaFor460 = hasFlrDataFor460
+                    ? (specificUsageArea > 0 ? specificUsageArea : nonAccessoryFlrAreaSum)
+                    : totalAreaNum;
+                if (ymd >= 20040530 && !isExcludedFrom460 && usageAreaFor460 >= 460) {
                     const exclNote = isCulture ? ' (동·식물원 제외)' : (isReligion ? ' (주요구조부 목조 제외)' : ' (물놀이형·관람석 없는 운동시설 제외)');
-                    return { isInstalled: true, type: 'full', text: '스프링클러 전층 설치', detail: makeSpDetail(`${facLabel} 수용인원 100명(바닥면적 460㎡) 이상 모든 층${exclNote}`) };
+                    return { isInstalled: true, type: 'full', text: '스프링클러 전층 설치', detail: makeSpDetail(`${facLabel} ('04.5.30) 수용인원 100명(해당 용도 바닥면적 460㎡) 이상 모든 층${exclNote}`) };
                 }
                 if (ymd >= 19920728 && grndFlr >= 11) {
                     return { isInstalled: true, type: 'partial', text: '스프링클러 11층 이상 설치', detail: makeSpDetail(`${facLabel} ('92.7.28) 11층 이상인 것은 11층 이상의 층`) };
@@ -11969,8 +11993,10 @@
                     return { isInstalled: true, type: 'partial', text: '스프링클러 설치 (해당 층)', detail: makeSpDetail(`${facLabel} ${dtPrefix}지하층·무창층·4층 이상인 층이 바닥면적 1,000㎡ 이상인 경우 해당 층`) };
                 }
                 const unmetCRS = (ymd >= 20180128)
-                    ? `${facLabel} ('18.1.28) 6층 이상 또는 수용인원 100명(460㎡) 이상 모든 층`
-                    : `${facLabel} 수용인원 100명(460㎡) 이상 모든 층`;
+                    ? `${facLabel} ('18.1.28) 6층 이상 또는 ('04.5.30) 수용인원 100명(해당 용도 460㎡) 이상 모든 층`
+                    : (ymd >= 20040530
+                        ? `${facLabel} ('04.5.30) 수용인원 100명(해당 용도 460㎡) 이상 모든 층`
+                        : `${facLabel} ('84.7.1) 지하·무창·4층 이상 바닥면적 1,000㎡ 이상 해당 층`);
                 return { isInstalled: false, type: 'none', text: '', detail: makeSpDetail(unmetCRS) };
             }
 
