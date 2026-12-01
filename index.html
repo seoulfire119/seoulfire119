@@ -11908,9 +11908,8 @@
                 // 92년 바닥면적 기준 대신 90년 16층 이상 기준으로 판별 (지상 4층 이상 주거층이 1,000㎡ 이상일 때만 해당 층 적용)
                 const isAptType = isAptOrDorm && !isRowOrMultiHouse && !isDormInApt;
                 const aptFlr1000Matched = isAptType ? hasFlr1000InGrnd4Plus : hasFlr1000In4PlusOrSub;
-                if (aptFlr1000Matched) {
-                    const dtPrefix = (ymd >= 19920728) ? "('92.7.28) " : '';
-                    return { isInstalled: true, type: 'partial', text: '스프링클러 설치 (해당 층)', detail: makeSpDetail(`${aptOrDormLabel} ${dtPrefix}지하층·무창층·4층 이상인 층이 바닥면적 1,000㎡ 이상인 경우 해당 층`) };
+                if (ymd >= 19920728 && aptFlr1000Matched) {
+                    return { isInstalled: true, type: 'partial', text: '스프링클러 설치 (해당 층)', detail: makeSpDetail(`${aptOrDormLabel} ('92.7.28) 지하층·무창층·4층 이상인 층이 바닥면적 1,000㎡ 이상인 경우 해당 층`) };
                 }
                 if (ymd >= 20241201 && isRowOrMultiHouse) {
                     return { isInstalled: true, type: 'simple', text: '간이 스프링클러 설비 설치', detail: makeSpDetail(`공동주택 ('24.12.1) 연립주택 및 다세대주택 (주택전용 간이스프링클러설비)`) };
