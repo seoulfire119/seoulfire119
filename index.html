@@ -11817,7 +11817,12 @@
                     if (pEtc) extractMajorCategoriesFromText(pEtc, distinctMajorCats, Boolean(pMain && pMain !== '기타'));
                 });
             }
-            const isComplexBld = ledgerTypeStr === '복합건축물' || /복합건축물|주상복합|복합주거시설/.test(`${primaryPurpsStr} ${etcPurpsStr} ${bldNameHint || ''}`) || (distinctMajorCats.size >= 2);
+            const isProtectedSingleMainForSp = ['lodging', 'medical', 'religion', 'edu', 'elderly', 'factory', 'warehouse', 'sports', 'culture'].includes(primaryCat);
+            const isComplexBld = ledgerTypeStr === '복합건축물' ||
+                (!isProtectedSingleMainForSp && (
+                    /복합건축물|주상복합|복합주거시설/.test(`${primaryPurpsStr} ${etcPurpsStr} ${bldNameHint || ''}`) ||
+                    (distinctMajorCats.size >= 2)
+                ));
             const complexRuleLabel = (ymd >= 20180128)
                 ? `복합건축물 ('18.1.28) 연면적 5,000㎡ 이상 전층`
                 : (ymd >= 20050101
@@ -19006,13 +19011,15 @@
                         });
                     }
                 }
-                const isExplicitComplexName = /복합\s*건축물|주상\s*복합|복합\s*주거\s*시설|복합\s*시설|복합\s*건물/.test(`${bldNm} ${etcPurps} ${mainPurps}`);
                 const hasSingleHouseOnly = /단독주택|다가구|다중주택/.test(purpsPair) && !/공동주택|아파트|다세대|연립/.test(purpsPair);
                 const mainPurpsCat = detectPdfFacilityCategory(mainPurps);
-                // 숙박·의료·종교·교육·노유자·공장·창고·업무 등 명확한 단일 주용도 건물에 1층 근린생활시설(약국·상가 등)이 섞인 경우는 주용도 그대로 유지
-                const isAptComplexMix = ledgerMajorCats.has('apt') && ledgerMajorCats.size >= 2;
-                const nonCommMajorCount = [...ledgerMajorCats].filter(c => c !== 'comm').length;
+                // 숙박·의료·종교·교육·노유자·공장·창고 등 명확한 단일 주용도 건물에 부속·근생 용도가 섞인 경우는 주용도 그대로 유지
                 const isProtectedSingleMain = ['lodging', 'medical', 'religion', 'edu', 'elderly', 'factory', 'warehouse', 'sports', 'culture'].includes(mainPurpsCat);
+                const isExplicitComplexName = isProtectedSingleMain
+                    ? /복합\s*건축물|주상\s*복합/.test(`${mainPurps}`)
+                    : /복합\s*건축물|주상\s*복합|복합\s*주거\s*시설|복합\s*시설|복합\s*건물/.test(`${bldNm} ${etcPurps} ${mainPurps}`);
+                const isAptComplexMix = !isProtectedSingleMain && ledgerMajorCats.has('apt') && ledgerMajorCats.size >= 2;
+                const nonCommMajorCount = [...ledgerMajorCats].filter(c => c !== 'comm').length;
                 const isLargeMultiUseComplex = !isProtectedSingleMain && totArea >= 5000 && ledgerMajorCats.size >= 3 && nonCommMajorCount >= 2;
                 if (!isSeparateAuxDong && !hasSingleHouseOnly && (isExplicitComplexName || isAptComplexMix || isLargeMultiUseComplex)) {
                     return '복합건축물';
