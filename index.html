@@ -21164,7 +21164,7 @@
             });
             const issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
             const blueBoxText = isRescue
-                ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조에 총력 대응한 사고임`
+                ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
                 : `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
             const overviewText = isRescue
                 ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
@@ -21324,25 +21324,15 @@
                 <hp:ctrl>
                   <hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/>
                 </hp:ctrl>
-                <hp:ctrl>
-                  <hp:header id="1" applyPageType="BOTH">
-                    <hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="49324" textHeight="3600" hasTextRef="0" hasNumRef="0">
-                      <hp:p paraPrIDRef="0" styleIDRef="0">
-                        <hp:run charPrIDRef="0">
-                          <hp:tbl id="1001" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
-                            <hp:sz width="13200" widthRelTo="ABSOLUTE" height="2100" heightRelTo="ABSOLUTE" protect="0"/>
-                            <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
-                            <hp:outMargin left="0" right="0" top="0" bottom="0"/>
-                            <hp:inMargin left="0" right="0" top="0" bottom="0"/>
-                            <hp:tr>
-                              ${makeCell(0, 0, 13200, 2100, 6, para('대외유출 금지', 1, 2), 1, 1, { l: 180, r: 180, t: 120, b: 120 })}
-                            </hp:tr>
-                          </hp:tbl>
-                        </hp:run>
-                      </hp:p>
-                    </hp:subList>
-                  </hp:header>
-                </hp:ctrl>
+                <hp:tbl id="1001" zOrder="48" numberingType="TABLE" textWrap="IN_FRONT_OF_TEXT" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="12949" widthRelTo="ABSOLUTE" height="2828" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="0" affectLSpacing="0" flowWithText="0" allowOverlap="1" holdAnchorAndSO="0" vertRelTo="PAPER" horzRelTo="PAPER" vertAlign="TOP" horzAlign="LEFT" vertOffset="1843" horzOffset="5537"/>
+                  <hp:outMargin left="0" right="0" top="0" bottom="0"/>
+                  <hp:inMargin left="283" right="283" top="283" bottom="283"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, 12949, 2828, 6, para('대외유출 금지', 1, 2), 1, 1, { l: 283, r: 283, t: 283, b: 283 })}
+                  </hp:tr>
+                </hp:tbl>
               </hp:run>
             </hp:p>`;
 
@@ -21528,7 +21518,7 @@
         )
       : ''}
   ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, 4)}
-  ${para(`ㅇ 개  요 : ${d.overviewText}`, 6, 4)}
+  ${para(`ㅇ 개  요 : ${d.overviewText}`, 6, 6)}
   ${focusBoxTbl}
   ${bldOverviewTbl}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
@@ -21676,7 +21666,7 @@
       ${makeParaPr(3, 'LEFT', 0, 320, 160, 168, 0)}
       ${makeParaPr(4, 'LEFT', 480, 40, 150, 168, 0)}
       ${makeParaPr(5, 'LEFT', 1000, 0, 80, 135, 0)}
-      ${makeParaPr(6, 'LEFT', 480, 0, 90, 142, -17500)}
+      ${makeParaPr(6, 'LEFT', 480, 40, 150, 168, -7960)}
       ${makeParaPr(7, 'LEFT', 0, 160, 80, 138, 0)}
       ${makeParaPr(8, 'LEFT', 480, 0, 70, 138, 0)}
     </hh:paraProperties>
