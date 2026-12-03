@@ -1839,6 +1839,31 @@
             transform: scale(0.99);
         }
 
+        .hwp-report-top-btn {
+            width: 100%;
+            height: 35px;
+            background: #7c3aed;
+            color: #ffffff;
+            border: none;
+            border-radius: 7px;
+            font-size: 12.5px;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            box-shadow: 0 1px 3px rgba(124, 58, 237, 0.28);
+            transition: background 0.15s, transform 0.05s;
+            flex-shrink: 0;
+        }
+        .hwp-report-top-btn:hover {
+            background: #6d28d9;
+        }
+        .hwp-report-top-btn:active {
+            transform: scale(0.99);
+        }
+
         /* 건축물 및 시설물 현황정보 모달 스타일 */
         .modal-facility-content {
             background: #f1f5f9;
@@ -2561,6 +2586,7 @@
                         <div style="font-size: 10.5px; color: #4f46e5; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px;">
                             <code id="dispatchPreview">-</code>
                         </div>
+                        <div id="dispatchMobilizationPreview" style="display: none; font-size: 10.5px; color: #4f46e5; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 2px;"></div>
                     </div>
                 </div>
 
@@ -2638,6 +2664,11 @@
                 <!-- 위험물 통합검색 버튼 -->
                 <button id="hazmatModalOpenBtn" type="button" class="hazmat-top-btn">
                     <span>🧪 위험물 통합검색</span>
+                </button>
+
+                <!-- 보고서 파일 생성(한글) 버튼 -->
+                <button id="generateHwpReportBtn" type="button" class="hwp-report-top-btn">
+                    <span>📄 보고서 파일 생성 (한글)</span>
                 </button>
 
                 <!-- 최종 상황보고서 텍스트 -->
@@ -4098,6 +4129,7 @@
         const gujoCntInput = document.getElementById('gujoCntInput');
         const gugeupCntInput = document.getElementById('gugeupCntInput');
         const dispatchPreview = document.getElementById('dispatchPreview');
+        const dispatchMobilizationPreview = document.getElementById('dispatchMobilizationPreview');
 
         const pSection2 = document.getElementById('pSection2');
         const pSection3 = document.getElementById('pSection3');
@@ -13687,9 +13719,8 @@
                     }
                     spPill.textContent = pillText;
                     spText.textContent = finalText;
-                    const dbSummary = `소방청 숙박 DB(${m.objNm || '확인됨'}): 일반(H:${fmtYn(m.sprklHYn)}/AV:${fmtYn(m.sprklAvYn)}), 간이(H:${fmtYn(m.spskHYn)}/AV:${fmtYn(m.spskAvYn)}), 조기진압(H:${fmtYn(m.frspnSprklHYn)}/AV:${fmtYn(m.frspnSprklAvYn)})`;
-                    const lawSummary = `법령판정: ${latestLawSp.text || '미해당'}${latestLawSp.detail ? ' · ' + latestLawSp.detail : ''}`;
-                    const finalDetail = `${dbSummary} | ${lawSummary}`;
+                    const dbSummary = `소방청 특정소방대상물소방시설정보 숙박 DB(${m.objNm || '확인됨'})`;
+                    const finalDetail = dbSummary;
                     spDetail.textContent = finalDetail;
                     if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
                         currentFacilitySelectedBld.sprinklerText = finalText;
@@ -13744,6 +13775,7 @@
             renderCombinedSprinklerCard();
             currentFacilitySelectedBld = {
                 item: it,
+                bldName: (bldNm || bldNameHint || '').trim(),
                 ledgerType: ledgerType || '',
                 sprinklerText: lawEval.text || '',
                 sprinklerDetail: lawEval.detail || '',
@@ -13960,7 +13992,14 @@
                     ? (resolveBuildingLedgerType(it, effectiveContext, filteredFlr) || ledgerType)
                     : ledgerType;
                 if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it && refinedLedgerType) {
+                    const prevLedger = currentFacilitySelectedBld.ledgerType;
                     currentFacilitySelectedBld.ledgerType = refinedLedgerType;
+                    if (prevLedger !== refinedLedgerType && currentFacilitySelectedBld.appliedTabId === activeTabId && typeof updateTitleLocWithLedgerType === 'function') {
+                        const tObj = tabs.find(t => t.id === activeTabId);
+                        if (tObj && tObj.data) tObj.data.bldLedgerType = refinedLedgerType;
+                        updateTitleLocWithLedgerType(refinedLedgerType);
+                        triggerUpdateDebounced();
+                    }
                 }
                 const refinedLawEval = evaluateSprinklerForFacilityModal(
                     it.mainPurpsCdNm || refinedLedgerType,
@@ -13979,7 +14018,7 @@
                 const finalSpDetail = filteredFlr.length > 0 ? (refinedLawEval.detail || '') : (refinedLawEval.text ? refinedLawEval.detail : (refinedLawEval.detail || lawEval.detail || ''));
                 latestLawSp = { text: finalSpText, detail: finalSpDetail };
                 renderCombinedSprinklerCard();
-                renderFireFacilitiesPanel(evaluateAllFireFacilities(it, ledgerType, effectiveContext, effectiveBldName, filteredFlr, { text: finalSpText, detail: finalSpDetail }));
+                renderFireFacilitiesPanel(evaluateAllFireFacilities(it, refinedLedgerType, effectiveContext, effectiveBldName, filteredFlr, { text: finalSpText, detail: finalSpDetail }));
             });
 
             // (B) 용도지역 / 용도지구 / 구역: 층별현황 소켓 우선 확보 후 150ms 뒤 병렬 조회
@@ -15102,7 +15141,8 @@
                     ledgerType,
                     (((currentFacilitySelectedBld.sprinklerText || '').includes('(해당 층)') || (currentFacilitySelectedBld.sprinklerText || '').includes('확인필요')) && !currentFacilitySelectedBld.sprinklerConfirmedFloor) ? '' : (currentFacilitySelectedBld.sprinklerDetail || ''),
                     it.mainPurpsCdNm || '',
-                    it.etcPurps || ''
+                    it.etcPurps || '',
+                    (it.bldNm || currentFacilitySelectedBld.bldName || '').trim()
                 );
 
                 // 6번 층별현황도 바뀐 주소의 건축물 층수·용도·제목으로 완전히 갱신
@@ -19021,7 +19061,14 @@
                 const isAptComplexMix = !isProtectedSingleMain && ledgerMajorCats.has('apt') && ledgerMajorCats.size >= 2;
                 const nonCommMajorCount = [...ledgerMajorCats].filter(c => c !== 'comm').length;
                 const isLargeMultiUseComplex = !isProtectedSingleMain && totArea >= 5000 && ledgerMajorCats.size >= 3 && nonCommMajorCount >= 2;
-                if (!isSeparateAuxDong && !hasSingleHouseOnly && (isExplicitComplexName || isAptComplexMix || isLargeMultiUseComplex)) {
+                const hasOfficetelHint = /오피스텔/.test(`${bldNm} ${dongNm} ${etcPurps} ${mainPurps}`)
+                    || (Array.isArray(flrItems) && flrItems.some(f => /오피스텔/.test(`${f.mainPurpsCdNm || ''} ${f.etcPurps || ''}`)));
+                const isReligiousHit = isReligiousFacilityByFireLaw(mainPurps, etcPurps, bldNm, dongNm, totArea, flrItems, combinedContext);
+                const isOfficeOrSalesMultiUse = !isProtectedSingleMain && !hasOfficetelHint && !isReligiousHit &&
+                    (['office', 'sales'].includes(mainPurpsCat) && ledgerMajorCats.size >= 2);
+                const isCommWithOfficeOrSales = !isProtectedSingleMain && !hasOfficetelHint && !isReligiousHit &&
+                    (mainPurpsCat === 'comm' && (ledgerMajorCats.has('office') || ledgerMajorCats.has('sales')));
+                if (!isSeparateAuxDong && !hasSingleHouseOnly && (isExplicitComplexName || isAptComplexMix || isLargeMultiUseComplex || isOfficeOrSalesMultiUse || isCommWithOfficeOrSales)) {
                     return '복합건축물';
                 }
 
@@ -19247,7 +19294,7 @@
         }
 
         // 탭별로 독립적인 건축물 현황 값 세팅 및 층별 현황판 연동 헬퍼 함수
-        function applyFetchedBuildingDataToTab(targetTabId, strctNm, grndFlr, ugrndFlr, totArea, useAprDay, statusLabel = '', sprinklerInfo = '', ledgerType = '', sprinklerDetail = '', mainPurpsCdNm = '', etcPurps = '') {
+        function applyFetchedBuildingDataToTab(targetTabId, strctNm, grndFlr, ugrndFlr, totArea, useAprDay, statusLabel = '', sprinklerInfo = '', ledgerType = '', sprinklerDetail = '', mainPurpsCdNm = '', etcPurps = '', bldName = '') {
             const targetTab = tabs.find(t => t.id === targetTabId);
             if (!targetTab) return;
 
@@ -19277,6 +19324,7 @@
             targetTab.data.bldLedgerType = ledgerType || '';
             targetTab.data.bldMainPurps = mainPurpsCdNm || '';
             targetTab.data.bldEtcPurps = etcPurps || '';
+            targetTab.data.bldName = (bldName || '').trim();
             targetTab.data.bldFetchStatus = statusMsg;
             targetTab.data.bldFetchStatusColor = '#059669';
 
@@ -19909,7 +19957,7 @@
                 const spResult = await checkSprinklerInstalledFromApi(combinedContext, useAprDayFinal, bldNameHint || bestItem.bldNm || '', roadFullKeyword, ledgerType, grndFlrCnt, totArea, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '', archArea);
                 const spInstalled = (typeof spResult === 'object' && spResult) ? (spResult.text || '') : (spResult || '');
                 const spDetail = (typeof spResult === 'object' && spResult) ? (spResult.detail || '') : '';
-                applyFetchedBuildingDataToTab(reqTabId, strctCdNm, grndFlrCnt, ugrndFlrCnt, totArea, useAprDayFinal, matchedTitle, spInstalled, ledgerType, spDetail, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '');
+                applyFetchedBuildingDataToTab(reqTabId, strctCdNm, grndFlrCnt, ugrndFlrCnt, totArea, useAprDayFinal, matchedTitle, spInstalled, ledgerType, spDetail, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '', (bldPart || '').trim());
                 return;
             }
 
@@ -19937,7 +19985,10 @@
                 displayAddr,
                 spInstalledFallback,
                 fallbackLedgerType,
-                spDetailFallback
+                spDetailFallback,
+                '',
+                '',
+                (bldNameHint || '').trim()
             );
         
             } catch (fetchErr) {
@@ -20703,6 +20754,7 @@
 
             const dispatchStr = getDispatchStr();
             if (dispatchPreview) dispatchPreview.innerText = dispatchStr ? dispatchStr.replace(/^,\s*/, '') : '-';
+            if (typeof updateDispatchMobilizationPreview === 'function') updateDispatchMobilizationPreview();
 
             const sec1Raw = pSection1.value.trim();
             const sec1 = (prefix || sec1Raw || dispatchStr) ? formatBlock(`${prefix} ${sec1Raw}${dispatchStr}`.trim()) : '';
@@ -20771,6 +20823,907 @@
 
             outputText.value = parts.join('\n\n');
             saveCurrentTabData();
+        }
+
+        // =========================================================================
+        // 한글 보고서(.hwpx, KS X 6101 표준) — ※상황보고서 서식(최종) 1페이지 1:1 적용
+        // =========================================================================
+        const HWPX_SEOUL_LOGO_JPG_B64 = "/9j/4AAQSkZJRgABAQEAjACMAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAD+AhoDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKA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SzRiIYQeMep9zRpvgjX9UiE0NkUiYBleVtgI9s1z6EB1LfdDAmvel8aeG4bGN/7UgVQowiklhx0wOa9OrKVKKjTR87hoQxM5TrSseaQ/DPxHJOqPDBGhODI0oIH5c16b4X8IWPhq3zGPOu3H7ydhyfYegrkNe+KpKtDokBXt9omH/oK/4/lXQfDqTV7vRpr7VLiab7RLmHzTyFA6j2J/lXNWdZwvPQ7sJHDRrctK8n36I7aiiiuM9gKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAEry34j2t/rHiPStItY2KuhZTj5QSeSfYAV6lScVdOfJLmMK9FVYcrdjP0fTYdI0u2sIB+7hTaD6nufxOa0aKKlu7uzWMVFWQtFFFIoqXtlb6jZS2lzGJIZVKsp7iuBl+Edg0+6LUbiOInOworEfjXpFFXCpOHwswq4alV1mrmPoXh7T/D9p5FjFjPLu3Lufc1sUUdqltt3ZrGMYLlirIWiiikUFFFFABRRRQAUUUUAFFFFABRRRQAlQXFtFdW8lvMgeKRSrqehBqeigTV9GeM638L9Ttbh5NJKXVsTlUZgsij054P+eKw18C+JWcL/ZMwyepZQB+tfQP0pcZrqji6iVjzJ5VRlK6bR5r4Y+GcNsVutb2zSjlbcHKL/vH+L+X1r0ZEWNAiKFVRgADgVJRWE6kqjvI7qGHp0Y2ghaKKKg2CiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/9k=";
+
+        function base64ToUint8Array(b64) {
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return arr;
+        }
+
+        function buildStoreZipUint8Array(files) {
+            const enc = new TextEncoder();
+            const crcTable = new Uint32Array(256);
+            for (let n = 0; n < 256; n++) {
+                let c = n;
+                for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                crcTable[n] = c >>> 0;
+            }
+            const crc32 = (bytes) => {
+                let c = 0xFFFFFFFF;
+                for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+                return (c ^ 0xFFFFFFFF) >>> 0;
+            };
+            const localChunks = [];
+            const centralChunks = [];
+            let offset = 0;
+            const now = new Date();
+            const dosTime = ((now.getHours() & 31) << 11) | ((now.getMinutes() & 63) << 5) | ((now.getSeconds() >> 1) & 31);
+            const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 127) << 9) | (((now.getMonth() + 1) & 15) << 5) | (now.getDate() & 31);
+
+            for (const f of files) {
+                const nameBytes = enc.encode(f.name);
+                const dataBytes = (f.data instanceof Uint8Array) ? f.data : enc.encode(String(f.data));
+                const crc = crc32(dataBytes);
+                const size = dataBytes.length;
+
+                const lh = new Uint8Array(30 + nameBytes.length);
+                const lhv = new DataView(lh.buffer);
+                lhv.setUint32(0, 0x04034b50, true);
+                lhv.setUint16(4, 20, true);
+                lhv.setUint16(6, 0x0800, true);
+                lhv.setUint16(8, 0, true);
+                lhv.setUint16(10, dosTime, true);
+                lhv.setUint16(12, dosDate, true);
+                lhv.setUint32(14, crc, true);
+                lhv.setUint32(18, size, true);
+                lhv.setUint32(22, size, true);
+                lhv.setUint16(26, nameBytes.length, true);
+                lhv.setUint16(28, 0, true);
+                lh.set(nameBytes, 30);
+                localChunks.push(lh, dataBytes);
+
+                const ch = new Uint8Array(46 + nameBytes.length);
+                const chv = new DataView(ch.buffer);
+                chv.setUint32(0, 0x02014b50, true);
+                chv.setUint16(4, 20, true);
+                chv.setUint16(6, 20, true);
+                chv.setUint16(8, 0x0800, true);
+                chv.setUint16(10, 0, true);
+                chv.setUint16(12, dosTime, true);
+                chv.setUint16(14, dosDate, true);
+                chv.setUint32(16, crc, true);
+                chv.setUint32(20, size, true);
+                chv.setUint32(24, size, true);
+                chv.setUint16(28, nameBytes.length, true);
+                chv.setUint16(30, 0, true);
+                chv.setUint16(32, 0, true);
+                chv.setUint16(34, 0, true);
+                chv.setUint16(36, 0, true);
+                chv.setUint32(38, 0, true);
+                chv.setUint32(42, offset, true);
+                ch.set(nameBytes, 46);
+                centralChunks.push(ch);
+
+                offset += lh.length + dataBytes.length;
+            }
+
+            const centralSize = centralChunks.reduce((acc, b) => acc + b.length, 0);
+            const eocd = new Uint8Array(22);
+            const ev = new DataView(eocd.buffer);
+            ev.setUint32(0, 0x06054b50, true);
+            ev.setUint16(4, 0, true);
+            ev.setUint16(6, 0, true);
+            ev.setUint16(8, files.length, true);
+            ev.setUint16(10, files.length, true);
+            ev.setUint32(12, centralSize, true);
+            ev.setUint32(16, offset, true);
+            ev.setUint16(20, 0, true);
+
+            const totalLen = offset + centralSize + eocd.length;
+            const out = new Uint8Array(totalLen);
+            let pos = 0;
+            for (const c of localChunks) { out.set(c, pos); pos += c.length; }
+            for (const c of centralChunks) { out.set(c, pos); pos += c.length; }
+            out.set(eocd, pos);
+            return out;
+        }
+
+        function escapeHwpxXml(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&apos;');
+        }
+
+        function parseMobilizationFromSafetyMap(rawSafety) {
+            const text = String(rawSafety || '');
+            // 전체탑승인원\n(\n100\n) 또는 인원: 100명 등 줄바꿈 포함 매칭
+            const peopleMatch =
+                text.match(/전체탑승인원\s*\(\s*(\d+)\s*\)/) ||
+                text.match(/(?:총\s*)?(?:소방\s*)?인원\s*[:：]?\s*\(?\s*(\d+)\s*\)?\s*명?/);
+            // 차량:\n31 또는 차량: 31대 등 줄바꿈 포함 매칭
+            const vehMatch =
+                text.match(/차량\s*[:：]\s*(\d+)\s*대?/) ||
+                text.match(/(?:총\s*)?(?:출동\s*)?차량\s*[:：]?\s*(\d+)\s*대?/);
+
+            // (펌:6/탱:4/구:4/급:10/기타:7) 형태 우선 파싱
+            const summaryGroupMatch = text.match(/\(\s*펌\s*:\s*(\d+)\s*\/\s*탱\s*:\s*(\d+)\s*\/\s*구\s*:\s*(\d+)\s*\/\s*급\s*:\s*(\d+)\s*\/\s*기타\s*:\s*(\d+)\s*\)/);
+            const mPump = summaryGroupMatch ? [0, summaryGroupMatch[1]] : text.match(/(?:펌프|펌)\s*[:：]\s*(\d+)/);
+            const mTank = summaryGroupMatch ? [0, summaryGroupMatch[2]] : text.match(/(?:탱크|탱)\s*[:：]\s*(\d+)/);
+            const mRescue = summaryGroupMatch ? [0, summaryGroupMatch[3]] : (text.match(/(?:구조|구)\s*[:：]\s*(\d+)/) || text.match(/구조\s+(\d+)/));
+            const mGugeup = summaryGroupMatch ? [0, summaryGroupMatch[4]] : text.match(/(?:구급|급)\s*[:：]\s*(\d+)/);
+            const mEtc = summaryGroupMatch ? [0, summaryGroupMatch[5]] : (text.match(/(?:기타|기)\s*[:：]\s*(\d+)/) || text.match(/기타\s+(\d+)/));
+
+            // 차량 목록 라인 기반 보조 집계
+            let linePump = 0, lineTank = 0, lineRescue = 0, lineGugeup = 0, lineOther = 0;
+            text.split(/\r?\n/).forEach(line => {
+                const t = line.trim();
+                if (!t) return;
+                if (/(_펌프\b|\s펌프차\()/.test(t)) linePump++;
+                else if (/(_탱크\b|\s탱크차\(|물탱크)/.test(t)) lineTank++;
+                else if (/100_구조\b/.test(t) || (/100/.test(t) && /구조대차/.test(t)) || /_구조\b/.test(t)) lineRescue++;
+                else if (/(_구급\b|구급차)/.test(t)) lineGugeup++;
+                else if (/(_지휘\b|_고가\b|_굴절\b|_화학\b|_조사\b|_조명\b|_배연\b|_지휘차|사다리차|화학차|화재조사)/.test(t)) lineOther++;
+            });
+
+            const pumpCnt = mPump ? parseInt(mPump[1], 10) : linePump;
+            const tankCnt = mTank ? parseInt(mTank[1], 10) : lineTank;
+            const rescueCnt = mRescue ? parseInt(mRescue[1], 10) : lineRescue;
+            const gugeupCnt = mGugeup ? parseInt(mGugeup[1], 10) : lineGugeup;
+            const knownSum = pumpCnt + tankCnt + rescueCnt + gugeupCnt;
+            let totalVeh = vehMatch ? parseInt(vehMatch[1], 10) : (knownSum + (mEtc ? parseInt(mEtc[1], 10) : lineOther));
+            const etcCnt = mEtc ? parseInt(mEtc[1], 10) : Math.max(lineOther, totalVeh > knownSum ? (totalVeh - knownSum) : 0);
+            if (!vehMatch) totalVeh = knownSum + etcCnt;
+            const peopleCnt = peopleMatch ? parseInt(peopleMatch[1], 10) : 0;
+
+            const hasData = (totalVeh > 0 || peopleCnt > 0);
+            // 4번 보라색 미리보기용: 차량: 31대(펌6, 탱4, 구4, 급10, 기타7), 인원 100명
+            const shortParts = [];
+            if (pumpCnt > 0) shortParts.push(`펌${pumpCnt}`);
+            if (tankCnt > 0) shortParts.push(`탱${tankCnt}`);
+            if (rescueCnt > 0) shortParts.push(`구${rescueCnt}`);
+            if (gugeupCnt > 0) shortParts.push(`급${gugeupCnt}`);
+            if (etcCnt > 0) shortParts.push(`기타${etcCnt}`);
+            const previewLine = hasData
+                ? `차량: ${totalVeh}대${shortParts.length ? `(${shortParts.join(', ')})` : ''}${peopleCnt > 0 ? `, 인원 ${peopleCnt}명` : ''}`
+                : '';
+
+            // 한글 보고서 동원현황용: 인원 71명, 차량 21대(펌프 4, 탱크 4, 구조 4, 구급 5, 기타 4)
+            const fullParts = [];
+            if (pumpCnt > 0) fullParts.push(`펌프 ${pumpCnt}`);
+            if (tankCnt > 0) fullParts.push(`탱크 ${tankCnt}`);
+            if (rescueCnt > 0) fullParts.push(`구조 ${rescueCnt}`);
+            if (gugeupCnt > 0) fullParts.push(`구급 ${gugeupCnt}`);
+            if (etcCnt > 0) fullParts.push(`기타 ${etcCnt}`);
+            const hwpMain = `인원 ${peopleCnt > 0 ? peopleCnt : ' '}명, 차량 ${totalVeh > 0 ? totalVeh : ' '}대`;
+            const hwpDetail = fullParts.length > 0 ? ` (${fullParts.join(', ')})` : ' (펌프 , 탱크 , 구조 , 구급 , 기타 )';
+
+            return { hasData, previewLine, hwpMain, hwpDetail };
+        }
+
+        function updateDispatchMobilizationPreview() {
+            if (!dispatchMobilizationPreview) return;
+            const mob = parseMobilizationFromSafetyMap(safetyMapRawInput ? safetyMapRawInput.value : '');
+            if (mob.hasData && mob.previewLine) {
+                dispatchMobilizationPreview.textContent = mob.previewLine;
+                dispatchMobilizationPreview.style.display = 'block';
+            } else {
+                dispatchMobilizationPreview.textContent = '';
+                dispatchMobilizationPreview.style.display = 'none';
+            }
+        }
+
+        function collectReportDataForHwpx() {
+            const now = new Date();
+            const days = ['일', '월', '화', '수', '목', '금', '토'];
+            const yyyy = now.getFullYear();
+            const yy = String(yyyy).slice(-2);
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const dayNm = days[now.getDay()];
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mi = String(now.getMinutes()).padStart(2, '0');
+
+            // 1번 제목 및 단계 (예: 종로구 일반건축물 화재 대응 보고(1보))
+            const disasterType = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
+            const titleLoc = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
+            const stepRaw = (titleStepInput && titleStepInput.value) ? titleStepInput.value.trim() : '';
+            const stepLabel = stepRaw || '1보';
+            const titleMainPrefix = `${titleLoc || '서울특별시'} ${disasterType} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
+            const titleStepSuffix = `(${stepLabel})`;
+            const titleStepIsRed = /초진|완진/.test(stepLabel);
+            const fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
+
+            // 제목 아래 파란색 박스 문구 & 발생개요 '개요' 문구
+            const subjectPrefix = titleLoc || '서울특별시';
+            const overviewText = `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`;
+
+            let guName = '';
+            const guMatch = `${titleLoc} ${eventAddrInput ? eventAddrInput.value : ''} ${safetyMapRawInput ? safetyMapRawInput.value : ''}`.match(/([가-힣]{1,5}구)(?=\s|$)/);
+            if (guMatch) guName = guMatch[1];
+
+            // 2번 도로명 주소 -> 서울특별시 포함 + 건축물 조회 명칭 반영
+            const rawAddr = (eventAddrInput && eventAddrInput.value) ? eventAddrInput.value.trim() : '';
+            let fullAddr = rawAddr;
+            if (fullAddr) {
+                if (!fullAddr.startsWith('서울')) {
+                    fullAddr = (guName && !fullAddr.includes(guName))
+                        ? `서울특별시 ${guName} ${fullAddr}`
+                        : `서울특별시 ${fullAddr}`;
+                }
+            } else {
+                fullAddr = titleLoc ? `서울특별시 ${titleLoc}` : '서울특별시';
+            }
+            const selBldForAddr = (typeof currentFacilitySelectedBld !== 'undefined' && currentFacilitySelectedBld) ? currentFacilitySelectedBld : null;
+            const activeTabForAddr = (typeof tabs !== 'undefined' && typeof activeTabId !== 'undefined') ? tabs.find(t => t.id === activeTabId) : null;
+            const rawBldNmForAddr = (
+                (selBldForAddr && selBldForAddr.item && selBldForAddr.item.bldNm) ||
+                (selBldForAddr && selBldForAddr.bldName) ||
+                (activeTabForAddr && activeTabForAddr.data && activeTabForAddr.data.bldName) ||
+                ''
+            ).trim();
+            const cleanBldNmForAddr = (rawBldNmForAddr && rawBldNmForAddr !== '-' && rawBldNmForAddr !== '건축물대장 반영') ? rawBldNmForAddr : '';
+            if (cleanBldNmForAddr && fullAddr && !fullAddr.replace(/\s+/g, '').includes(cleanBldNmForAddr.replace(/\s+/g, ''))) {
+                fullAddr = `${fullAddr}, ${cleanBldNmForAddr}`;
+            }
+
+            // 3번 일시(신고접수시간) 및 타임라인(접수, 출동, 선착대, 초진, 완진)
+            const tJiryeong = formatTime(timeJiryeong ? timeJiryeong.value : '');
+            const tChuldong = formatTime(timeChuldong ? timeChuldong.value : '');
+            const tSeonchak = formatTime(timeSeonchak ? timeSeonchak.value : '');
+            const cleanSeonchak = sanitizeSeonchakUnitValue(unitSeonchak ? unitSeonchak.value : '');
+            const tChojin = formatTime(timeChojin ? timeChojin.value : '');
+            const tWanjin = formatTime(timeWanjin ? timeWanjin.value : '');
+
+            const dateTimePrefix = `${yyyy}. ${mm}. ${dd}.(${dayNm}) ${tJiryeong || `${hh}:${mi}`} ~`;
+            let dateTimeEndTime = '';
+            let dateTimeEndLabel = '';
+            if (/초진/.test(stepLabel)) {
+                if (tChojin) {
+                    dateTimeEndTime = tChojin;
+                    dateTimeEndLabel = '초진';
+                }
+            } else if (/완진/.test(stepLabel)) {
+                if (tWanjin) {
+                    dateTimeEndTime = tWanjin;
+                    dateTimeEndLabel = '완진';
+                }
+            } else {
+                if (tWanjin) {
+                    dateTimeEndTime = tWanjin;
+                    dateTimeEndLabel = '완진';
+                } else if (tChojin) {
+                    dateTimeEndTime = tChojin;
+                    dateTimeEndLabel = '초진';
+                }
+            }
+            let dateTimeDuration = '';
+            if (dateTimeEndTime && tJiryeong) {
+                let diffMins = parseMins(dateTimeEndTime) - parseMins(tJiryeong);
+                if (diffMins < 0) diffMins += 1440;
+                const dh = Math.floor(diffMins / 60);
+                const dm = diffMins % 60;
+                dateTimeDuration = dh > 0
+                    ? `(${dh}시간 ${String(dm).padStart(2, '0')}분 소요)`
+                    : `(${dm}분 소요)`;
+            }
+
+            // 4번 소방서 및 진압·구조·구급 대수 (주요 조치사항 매칭)
+            const rawSt4 = (stationNameInput && stationNameInput.value) ? stationNameInput.value.trim().replace(/소방서$/, '') : '';
+            const stationShort = rawSt4 || (guName ? guName.replace(/구$/, '') : '관할');
+            const j4 = (jinapCntInput && jinapCntInput.value) ? jinapCntInput.value.trim() : '';
+            const gu4 = (gujoCntInput && gujoCntInput.value) ? gujoCntInput.value.trim() : '';
+            const ge4 = (gugeupCntInput && gugeupCntInput.value) ? gugeupCntInput.value.trim() : '';
+            const f4Parts = [];
+            if (j4 && j4 !== '0') f4Parts.push(`진압${j4}`);
+            if (gu4 && gu4 !== '0') f4Parts.push(`구조${gu4}`);
+            if (ge4 && ge4 !== '0') f4Parts.push(`구급${ge4}`);
+            const forceSummary = f4Parts.length > 0 ? `(${f4Parts.join(', ')}개대)` : '(진압 , 구조 , 구급 개대)';
+            const timelineRaw = [];
+            let tlOrder = 0;
+            if (tJiryeong) timelineRaw.push({ text: `접수(${tJiryeong})`, kind: 'normal', mins: parseMins(tJiryeong), order: tlOrder++ });
+            if (tChuldong) timelineRaw.push({ text: `출동(${tChuldong})`, kind: 'normal', mins: parseMins(tChuldong), order: tlOrder++ });
+            if (tSeonchak) timelineRaw.push({ text: cleanSeonchak ? `도착(${tSeonchak}/${cleanSeonchak})` : `도착(${tSeonchak})`, kind: 'normal', mins: parseMins(tSeonchak), order: tlOrder++ });
+            if (tChojin) timelineRaw.push({ text: `초진(${tChojin})`, kind: 'blue', mins: parseMins(tChojin), order: tlOrder++ });
+            if (tWanjin) timelineRaw.push({ text: `완진(${tWanjin})`, kind: 'red', mins: parseMins(tWanjin), order: tlOrder++ });
+
+            let maxResponseStage = 0;
+            document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
+                const l = (row.querySelector('.dyn-label')?.value || '').trim();
+                const tRaw = (row.querySelector('.dyn-time')?.value || '').trim();
+                const ft = formatTime(tRaw);
+                if (!l || !ft) return;
+                const stageMatch = l.match(/대응\s*([123])\s*단계/);
+                if (stageMatch) {
+                    const stageNum = parseInt(stageMatch[1], 10);
+                    if (stageNum > maxResponseStage) maxResponseStage = stageNum;
+                }
+                if (/코드\s*제로|code\s*zero/i.test(l) || stageMatch) {
+                    timelineRaw.push({ text: `${l}(${ft})`, kind: 'blue', mins: parseMins(ft), order: tlOrder++ });
+                }
+            });
+            const issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
+            const blueBoxText = `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
+
+            if (timelineRaw.length > 0) {
+                const anchor = timelineRaw[0].mins;
+                timelineRaw.forEach(item => {
+                    item.sortMins = (anchor >= 720 && item.mins < anchor - 300) ? item.mins + 1440 : item.mins;
+                });
+                timelineRaw.sort((a, b) => (a.sortMins - b.sortMins) || (a.order - b.order));
+            }
+            const timelineSegments = timelineRaw.map(item => ({ text: item.text, kind: item.kind }));
+
+            // 2번 건물 개요 요약
+            const selBld = (typeof currentFacilitySelectedBld !== 'undefined' && currentFacilitySelectedBld) ? currentFacilitySelectedBld : null;
+            const bldItem = (selBld && selBld.item) ? selBld.item : null;
+            const bldLedgerType = (selBld && selBld.ledgerType) ? selBld.ledgerType : (titleLoc.replace(/^[가-힣]{1,5}구\s*/, '').trim() || '');
+            const hhldNum = bldItem ? ((parseInt(bldItem.hhldCnt || '0', 10) || 0) + (parseInt(bldItem.hoCnt || '0', 10) || 0)) : 0;
+            const bldUsageTitle = bldLedgerType || ((bldItem && bldItem.mainPurpsCdNm) ? bldItem.mainPurpsCdNm : '-');
+            const bldStruct = (bldStructureInput && bldStructureInput.value.trim()) || (bldItem && (bldItem.strctCdNm || bldItem.etcStrct)) || '-';
+            const bldFloorsRaw = (bldFloorsInput && bldFloorsInput.value.trim()) || (bldItem && bldItem.grndFlrCnt ? `${bldItem.grndFlrCnt}/${bldItem.ugrndFlrCnt || 0}` : '');
+            let bldFloorsDisp = '';
+            if (bldFloorsRaw) {
+                const fm = bldFloorsRaw.match(/(\d+)\s*\/\s*(-?\d+)/);
+                bldFloorsDisp = fm ? `지상${fm[1]}층/지하${Math.abs(parseInt(fm[2], 10))}층` : (bldFloorsRaw.endsWith('층') ? bldFloorsRaw : `${bldFloorsRaw}층`);
+            }
+            const bldAreaRaw = (bldAreaInput && bldAreaInput.value.trim()) || (bldItem && bldItem.totArea ? String(bldItem.totArea) : '');
+            const bldArea = bldAreaRaw ? formatArea(bldAreaRaw) : '-';
+            const bldAprRaw = formatAprDate((bldAprDateInput && bldAprDateInput.value.trim()) || (bldItem && bldItem.useAprDay ? String(bldItem.useAprDay) : ''));
+            const bldApr = bldAprRaw ? bldAprRaw.replace(/-/g, '.') + '.' : '-';
+            const spStatus = (typeof currentSprinklerInstalledText !== 'undefined' && currentSprinklerInstalledText)
+                ? currentSprinklerInstalledText
+                : ((typeof currentFacilitySelectedBld !== 'undefined' && currentFacilitySelectedBld && currentFacilitySelectedBld.sprinklerText)
+                    ? currentFacilitySelectedBld.sprinklerText
+                    : '미설치');
+            const hhldText = hhldNum > 0 ? `${hhldNum}세대` : '-';
+
+            const mob = parseMobilizationFromSafetyMap(safetyMapRawInput ? safetyMapRawInput.value : '');
+
+            return {
+                titleMainPrefix,
+                titleStepSuffix,
+                titleStepIsRed,
+                fullDocTitle,
+                reportDateTime: `’${yy}.${mm}.${dd}.(${dayNm}) ${hh}:${mi}`,
+                fileDateTag: `${mm}.${dd}`,
+                blueBoxText,
+                overviewText,
+                dateTimePrefix,
+                tWanjin,
+                dateTimeEndTime,
+                dateTimeEndLabel,
+                dateTimeDuration,
+                timelineSegments,
+                stationShort,
+                forceSummary,
+                fullAddr,
+                bldUsageTitle,
+                bldStructLine: bldFloorsDisp ? `${bldStruct} ${bldFloorsDisp}` : bldStruct,
+                bldArea,
+                bldApr,
+                spStatus,
+                hhldText,
+                mobMain: mob.hwpMain,
+                mobDetail: mob.hwpDetail
+            };
+        }
+
+        function buildDisasterReportHwpxBytes(d) {
+            const esc = escapeHwpxXml;
+            const para = (text, charPr = 0, paraPr = 0) =>
+                `<hp:p paraPrIDRef="${paraPr}" styleIDRef="0"><hp:run charPrIDRef="${charPr}"><hp:t>${esc(text)}</hp:t></hp:run></hp:p>`;
+            const multiRunPara = (runs, paraPr = 0) =>
+                `<hp:p paraPrIDRef="${paraPr}" styleIDRef="0">${runs.map(r => `<hp:run charPrIDRef="${r.c}"><hp:t>${esc(r.t)}</hp:t></hp:run>`).join('')}</hp:p>`;
+
+            const makeCell = (colAddr, rowAddr, width, height, borderFillIDRef, innerParasXml, colSpan = 1, rowSpan = 1, margin = { l: 240, r: 240, t: 120, b: 120 }) => `
+              <hp:tc name="" header="0" hasMargin="1" protect="0" editable="0" dirty="0" borderFillIDRef="${borderFillIDRef}">
+                <hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="CENTER" linkListIDRef="0" linkListNextIDRef="0" textWidth="0" textHeight="0" hasTextRef="0" hasNumRef="0">
+                  ${innerParasXml}
+                </hp:subList>
+                <hp:cellAddr colAddr="${colAddr}" rowAddr="${rowAddr}"/>
+                <hp:cellSpan colSpan="${colSpan}" rowSpan="${rowSpan}"/>
+                <hp:cellSz width="${width}" height="${height}"/>
+                <hp:cellMargin left="${margin.l}" right="${margin.r}" top="${margin.t}" bottom="${margin.b}"/>
+              </hp:tc>`;
+
+            // 상단 제목 및 건물개요 한 줄 유지용 동적 장평(ratio)·자간(spacing) 산출
+            const visualLen = (s) => {
+                let len = 0;
+                for (const ch of String(s || '')) len += /[가-힣]/.test(ch) ? 1.0 : 0.55;
+                return len;
+            };
+            const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix}(초진)`));
+            let titleRatio = 95, titleSpacing = -6;
+            if (titleVLen > 23) { titleRatio = 66; titleSpacing = -19; }
+            else if (titleVLen > 20) { titleRatio = 74; titleSpacing = -16; }
+            else if (titleVLen > 17) { titleRatio = 82; titleSpacing = -12; }
+            else if (titleVLen > 14) { titleRatio = 89; titleSpacing = -8; }
+
+            const bldMaxVLen = Math.max(
+                visualLen(`ㅇ 용    도 : ${d.bldUsageTitle}`),
+                visualLen(`ㅇ 구    조 : ${d.bldStructLine}`),
+                visualLen(`ㅇ 연 면 적 : ${d.bldArea}`),
+                visualLen(`ㅇ 사용승인 : ${d.bldApr}`),
+                visualLen(`ㅇ S/P 여부 : ${d.spStatus}`)
+            );
+            let bldRatio = 90, bldSpacing = -4;
+            if (bldMaxVLen > 26) { bldRatio = 74; bldSpacing = -16; }
+            else if (bldMaxVLen > 22) { bldRatio = 80; bldSpacing = -12; }
+            else if (bldMaxVLen > 18) { bldRatio = 86; bldSpacing = -8; }
+
+            const spLineVLen = visualLen(`ㅇ S/P 여부 : ${d.spStatus}`);
+            let spRatio = bldRatio, spSpacing = bldSpacing;
+            if (spLineVLen > 26) { spRatio = 72; spSpacing = -16; }
+
+
+
+            // 원본 PAGE_DEF: A4(59528 x 84188), left=5102, right=5102, top=3600, bottom=3600 => 본문 폭 W = 49324
+            const W = 49324;
+            const COL_LOGO = 8400;
+            const COL_TITLE = 34124;
+            const COL_ORG = 6800;
+
+            // 상단 바깥쪽(머리말 영역) 좌측 점선 박스: 대외유출 금지 (HY헤드라인M 15pt #FF0000)
+            const secretBoxTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:secPr id="" textDirection="HORIZONTAL" spaceColumns="1134" tabStop="8000" tabStopVal="4000" tabStopUnit="HWPUNIT" outlineShapeIDRef="1" memoShapeIDRef="0" textVerticalWidthHead="0" masterPageCnt="0">
+                  <hp:grid lineGrid="0" charGrid="0" wonggojiFormat="0"/>
+                  <hp:startNum pageStartsOn="BOTH" page="0" pic="0" tbl="0" equation="0"/>
+                  <hp:visibility hideFirstHeader="0" hideFirstFooter="0" hideFirstMasterPage="0" border="SHOW_ALL" fill="SHOW_ALL" hideFirstPageNum="0" hideFirstEmptyLine="0" showLineNumber="0"/>
+                  <hp:lineNumberShape restartType="0" countBy="0" distance="0" startNumber="0"/>
+                  <hp:pagePr landscape="WIDELY" width="59528" height="84188" gutterType="LEFT_ONLY">
+                    <hp:margin header="3600" footer="3600" gutter="0" left="5102" right="5102" top="2600" bottom="3200"/>
+                  </hp:pagePr>
+                  <hp:footNotePr>
+                    <hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>
+                    <hp:noteLine length="-1" type="SOLID" width="0.12 mm" color="#000000"/>
+                    <hp:noteSpacing betweenNotes="283" belowLine="567" aboveLine="850"/>
+                    <hp:numbering type="CONTINUOUS" newNum="1"/>
+                    <hp:placement place="EACH_COLUMN" beneathText="0"/>
+                  </hp:footNotePr>
+                  <hp:endNotePr>
+                    <hp:autoNumFormat type="DIGIT" userChar="" prefixChar="" suffixChar=")" supscript="0"/>
+                    <hp:noteLine length="14692344" type="SOLID" width="0.12 mm" color="#000000"/>
+                    <hp:noteSpacing betweenNotes="0" belowLine="567" aboveLine="850"/>
+                    <hp:numbering type="CONTINUOUS" newNum="1"/>
+                    <hp:placement place="END_OF_DOCUMENT" beneathText="0"/>
+                  </hp:endNotePr>
+                  <hp:pageBorderFill type="BOTH" borderFillIDRef="1" textBorder="PAPER" headerInside="0" footerInside="0" fillArea="PAPER">
+                    <hp:offset left="1417" right="1417" top="1417" bottom="1417"/>
+                  </hp:pageBorderFill>
+                </hp:secPr>
+                <hp:ctrl>
+                  <hp:colPr id="" type="NEWSPAPER" layout="LEFT" colCount="1" sameSz="1" sameGap="0"/>
+                </hp:ctrl>
+                <hp:ctrl>
+                  <hp:header id="1" applyPageType="BOTH">
+                    <hp:subList id="" textDirection="HORIZONTAL" lineWrap="BREAK" vertAlign="TOP" linkListIDRef="0" linkListNextIDRef="0" textWidth="49324" textHeight="3600" hasTextRef="0" hasNumRef="0">
+                      <hp:p paraPrIDRef="0" styleIDRef="0">
+                        <hp:run charPrIDRef="0">
+                          <hp:tbl id="1001" zOrder="0" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                            <hp:sz width="13200" widthRelTo="ABSOLUTE" height="2100" heightRelTo="ABSOLUTE" protect="0"/>
+                            <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                            <hp:outMargin left="0" right="0" top="0" bottom="0"/>
+                            <hp:inMargin left="0" right="0" top="0" bottom="0"/>
+                            <hp:tr>
+                              ${makeCell(0, 0, 13200, 2100, 6, para('대외유출 금지', 1, 2), 1, 1, { l: 180, r: 180, t: 120, b: 120 })}
+                            </hp:tr>
+                          </hp:tbl>
+                        </hp:run>
+                      </hp:p>
+                    </hp:subList>
+                  </hp:header>
+                </hp:ctrl>
+              </hp:run>
+            </hp:p>`;
+
+            // 동행·매력 특별시 서울 로고 (538x254 JPEG 비율 유지 -> 7400 x 3494 HWPUNIT)
+            const logoPicPara = `
+              <hp:p paraPrIDRef="2" styleIDRef="0">
+                <hp:run charPrIDRef="0">
+                  <hp:pic id="2001" zOrder="0" numberingType="PICTURE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" href="" groupLevel="0" instid="2001" reverse="0">
+                    <hp:offset x="0" y="0"/>
+                    <hp:orgSz width="40350" height="19050"/>
+                    <hp:curSz width="7400" height="3494"/>
+                    <hp:flip horizontal="0" vertical="0"/>
+                    <hp:rotationInfo angle="0" centerX="3700" centerY="1747" rotateimage="1"/>
+                    <hp:renderingInfo>
+                      <hc:transMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>
+                      <hc:scaMatrix e1="0.1834" e2="0" e3="0" e4="0" e5="0.1834" e6="0"/>
+                      <hc:rotMatrix e1="1" e2="0" e3="0" e4="0" e5="1" e6="0"/>
+                    </hp:renderingInfo>
+                    <hc:img binaryItemIDRef="image1" bright="0" contrast="0" effect="REAL_PIC" alpha="0"/>
+                    <hp:imgRect>
+                      <hc:pt0 x="0" y="0"/>
+                      <hc:pt1 x="40350" y="0"/>
+                      <hc:pt2 x="40350" y="19050"/>
+                      <hc:pt3 x="0" y="19050"/>
+                    </hp:imgRect>
+                    <hp:imgClip left="0" right="40350" top="0" bottom="19050"/>
+                    <hp:inMargin left="0" right="0" top="0" bottom="0"/>
+                    <hp:imgDim dimwidth="40350" dimheight="19050"/>
+                    <hp:effects/>
+                    <hp:sz width="7400" widthRelTo="ABSOLUTE" height="3494" heightRelTo="ABSOLUTE" protect="0"/>
+                    <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                    <hp:outMargin left="0" right="0" top="0" bottom="0"/>
+                  </hp:pic>
+                </hp:run>
+              </hp:p>`;
+
+            // 상단 2x3 헤더 표 (원본 1페이지 그대로)
+            const headerTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:tbl id="1002" zOrder="1" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="2" colCnt="3" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="6300" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                  <hp:outMargin left="0" right="0" top="0" bottom="280"/>
+                  <hp:inMargin left="0" right="0" top="0" bottom="0"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, COL_LOGO, 4700, 7, logoPicPara, 1, 1, { l: 100, r: 100, t: 80, b: 80 })}
+                    ${makeCell(1, 0, COL_TITLE, 4700, 8,
+                        multiRunPara([{ c: 2, t: d.titleMainPrefix }, { c: d.titleStepIsRed ? 35 : 3, t: d.titleStepSuffix }], 2) +
+                        para('(본 보고서는 현장의 상황 정보에 의거 작성된 것으로 추후 종합 보고서와 다를 수 있음)', 4, 2),
+                        1, 1, { l: 80, r: 80, t: 120, b: 120 }
+                    )}
+                    ${makeCell(2, 0, COL_ORG, 4700, 9,
+                        para('서울특별시', 15, 2) +
+                        para('긴급구조현장지휘대', 16, 2) +
+                        para('긴급구조통제단', 15, 2),
+                        1, 1, { l: 60, r: 60, t: 100, b: 100 }
+                    )}
+                  </hp:tr>
+                  <hp:tr>
+                    ${makeCell(0, 1, COL_LOGO, 1600, 10, para(d.reportDateTime, 17, 2), 1, 1, { l: 60, r: 60, t: 100, b: 100 })}
+                    ${makeCell(1, 1, COL_TITLE + COL_ORG, 1600, 11, para('현장대응단장: OOO ☎3706-1700  현장지휘팀장: OOO ☎1710  담당: OOO ☎1711', 5, 2), 2, 1, { l: 120, r: 120, t: 100, b: 100 })}
+                  </hp:tr>
+                </hp:tbl>
+              </hp:run>
+            </hp:p>`;
+
+            // 제목 아래 파란색 박스 (#DFE6F7, 한컴돋움 15pt 굵게, ratio=94, spacing=-2)
+            const blueBoxTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:tbl id="1003" zOrder="2" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="4000" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                  <hp:outMargin left="0" right="0" top="120" bottom="280"/>
+                  <hp:inMargin left="510" right="510" top="280" bottom="280"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 6, 0), 1, 1, { l: 510, r: 510, t: 280, b: 280 })}
+                  </hp:tr>
+                </hp:tbl>
+              </hp:run>
+            </hp:p>`;
+
+
+
+            // 회색 점선 중점대응 박스 (#CCCCCC, 한컴돋움 13pt 굵게)
+            const focusBoxTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:tbl id="1004" zOrder="3" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="2050" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                  <hp:outMargin left="0" right="0" top="150" bottom="200"/>
+                  <hp:inMargin left="283" right="283" top="141" bottom="141"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, W, 2050, 4,
+                        multiRunPara([
+                            { c: 9, t: '☞ 중점대응 : ' },
+                            { c: 10, t: '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파' }
+                        ], 0),
+                        1, 1, { l: 283, r: 283, t: 141, b: 141 }
+                    )}
+                  </hp:tr>
+                </hp:tbl>
+              </hp:run>
+            </hp:p>`;
+
+            // < 건물 개요 > 원본 3x3 점선(DOT) 프레임 + 내부 무테두리 1x3 표(좌측 건축물 요약 + 우측 사진 빈칸 2개)
+            const BLD_SIDE_W = 18662;
+            const BLD_TITLE_W = 12000;
+            const INNER_W = W - 440;
+            const BLD_TEXT_W = 23884;
+            const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
+            const bldTextParas = [
+                multiRunPara([{ c: 19, t: 'ㅇ 용    도 : ' }, { c: 20, t: d.bldUsageTitle }], 0),
+                multiRunPara([{ c: 19, t: 'ㅇ 구    조 : ' }, { c: 20, t: d.bldStructLine }], 0),
+                multiRunPara([{ c: 19, t: 'ㅇ 연 면 적 : ' }, { c: 20, t: d.bldArea }], 0),
+                multiRunPara([{ c: 19, t: 'ㅇ 사용승인 : ' }, { c: 20, t: d.bldApr }], 0),
+                multiRunPara([{ c: 19, t: 'ㅇ S/P 여부 : ' }, { c: 20, t: d.spStatus }], 0)
+            ].join('');
+
+            const innerBldTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:tbl id="1007" zOrder="5" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="3" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="${INNER_W}" widthRelTo="ABSOLUTE" height="8200" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                  <hp:outMargin left="0" right="0" top="0" bottom="0"/>
+                  <hp:inMargin left="0" right="0" top="0" bottom="0"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, BLD_TEXT_W, 8200, 1, bldTextParas, 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
+                    ${makeCell(1, 0, BLD_PHOTO_W, 8200, 1, para('건물사진', 12, 2), 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
+                    ${makeCell(2, 0, INNER_W - BLD_TEXT_W - BLD_PHOTO_W, 8200, 1, para('현장사진', 12, 2), 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
+                  </hp:tr>
+                </hp:tbl>
+              </hp:run>
+            </hp:p>`;
+
+            const bldOverviewTbl = `
+            <hp:p paraPrIDRef="0" styleIDRef="0">
+              <hp:run charPrIDRef="0">
+                <hp:tbl id="1005" zOrder="4" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="3" colCnt="3" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
+                  <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="9800" heightRelTo="ABSOLUTE" protect="0"/>
+                  <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
+                  <hp:outMargin left="0" right="0" top="100" bottom="240"/>
+                  <hp:inMargin left="0" right="0" top="0" bottom="0"/>
+                  <hp:tr>
+                    ${makeCell(0, 0, BLD_SIDE_W, 750, 12, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
+                    ${makeCell(1, 0, BLD_TITLE_W, 1500, 1, para('< 건물 개요 >', 6, 2), 1, 2, { l: 40, r: 40, t: 0, b: 0 })}
+                    ${makeCell(2, 0, BLD_SIDE_W, 750, 12, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
+                  </hp:tr>
+                  <hp:tr>
+                    ${makeCell(0, 1, BLD_SIDE_W, 750, 13, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
+                    ${makeCell(2, 1, BLD_SIDE_W, 750, 14, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
+                  </hp:tr>
+                  <hp:tr>
+                    ${makeCell(0, 2, W, 8300, 15, innerBldTbl, 3, 1, { l: 200, r: 200, t: 40, b: 140 })}
+                  </hp:tr>
+                </hp:tbl>
+              </hp:run>
+            </hp:p>`;
+
+            const section0Xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<hs:sec xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0">
+  ${secretBoxTbl}
+  ${headerTbl}
+  ${blueBoxTbl}
+  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '발생개요' }], 7)}
+  ${d.dateTimeEndTime
+      ? `<hp:p paraPrIDRef="8" styleIDRef="0"><hp:run charPrIDRef="6"><hp:t>${esc(`ㅇ 일  시 : ${d.dateTimePrefix} `)}</hp:t><hp:dutmal posType="TOP" szRatio="50" option="0" styleIDRef="0" align="CENTER"><hp:mainText>${esc(d.dateTimeEndTime)}</hp:mainText><hp:subText>${esc(d.dateTimeEndLabel || '완진')}</hp:subText></hp:dutmal></hp:run>${d.dateTimeDuration ? `<hp:run charPrIDRef="10"><hp:t>${esc(d.dateTimeDuration)}</hp:t></hp:run>` : ''}</hp:p>`
+      : para(`ㅇ 일  시 : ${d.dateTimePrefix}`, 6, 8)}
+  ${(Array.isArray(d.timelineSegments) && d.timelineSegments.length > 0)
+      ? multiRunPara(
+          d.timelineSegments.reduce((acc, seg, idx) => {
+              acc.push({ c: 8, t: idx === 0 ? '· ' : ', ' });
+              acc.push({ c: (seg.kind === 'blue' || seg.kind === 'chojin') ? 28 : ((seg.kind === 'red' || seg.kind === 'wanjin') ? 29 : 8), t: seg.text });
+              return acc;
+          }, []),
+          5
+        )
+      : ''}
+  ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, 4)}
+  ${para(`ㅇ 개  요 : ${d.overviewText}`, 6, 4)}
+  ${focusBoxTbl}
+  ${bldOverviewTbl}
+  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
+  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '동원현황 : ' }, { c: 26, t: d.mobMain }, { c: 27, t: d.mobDetail }], 3)}
+  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '주요 조치사항' }], 3)}
+  ${para(`ㅇ (지휘통제) ${d.stationShort} 긴급구조지휘대 현장지휘 및 본부 현장지휘팀 지원`, 6, 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (상황전파) ' }, { c: 30, t: '선착대 도착 시 상황전파 및 다수 기관 협업 체계 가동' }, { c: 31, t: '(경찰, 구청 등)' }], 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 30, t: '다수 소방력' }, { c: 31, t: d.forceSummary }, { c: 30, t: ' 투입 화재진압 및 인명구조 실시' }], 4)}
+  ${para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 병원이송 대비', 6, 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (현장통제) ' }, { c: 32, t: '2차 피해 방지를 위한 현장통제 및 주변 교통통제' }, { c: 33, t: `(${d.stationShort}경찰서)` }], 4)}
+</hs:sec>`;
+
+            // 원본 폰트 5종 매핑: 0=한컴돋움, 1=HY헤드라인M, 2=HY견고딕, 3=휴먼명조, 4=맑은 고딕
+            const makeFontFace = (lang) => `
+      <hh:fontface lang="${lang}" fontCnt="5">
+        <hh:font id="0" face="한컴돋움" type="TTF" isEmbedded="0"/>
+        <hh:font id="1" face="HY헤드라인M" type="TTF" isEmbedded="0"/>
+        <hh:font id="2" face="HY견고딕" type="TTF" isEmbedded="0"/>
+        <hh:font id="3" face="휴먼명조" type="TTF" isEmbedded="0"/>
+        <hh:font id="4" face="맑은 고딕" type="TTF" isEmbedded="0"/>
+      </hh:fontface>`;
+
+            const makeCharPr = (id, fontId, height, textColor, bold = false, ratio = 100, spacing = 0) => `
+      <hh:charPr id="${id}" height="${height}" textColor="${textColor}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">
+        <hh:fontRef hangul="${fontId}" latin="${fontId}" hanja="${fontId}" japanese="${fontId}" other="${fontId}" symbol="${fontId}" user="${fontId}"/>
+        <hh:ratio hangul="${ratio}" latin="${ratio}" hanja="${ratio}" japanese="${ratio}" other="${ratio}" symbol="${ratio}" user="${ratio}"/>
+        <hh:spacing hangul="${spacing}" latin="${spacing}" hanja="${spacing}" japanese="${spacing}" other="${spacing}" symbol="${spacing}" user="${spacing}"/>
+        <hh:relSz hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>
+        <hh:offset hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
+        ${bold ? '<hh:bold/>' : ''}
+        <hh:underline type="NONE" shape="SOLID" color="#000000"/>
+        <hh:strikeout shape="NONE" color="#000000"/>
+        <hh:outline type="NONE"/>
+        <hh:shadow type="NONE" color="#C0C0C0" offsetX="10" offsetY="10"/>
+      </hh:charPr>`;
+
+            const makeParaPr = (id, align, left = 0, prev = 0, next = 80, lineSp = 140, intent = 0) => `
+      <hh:paraPr id="${id}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
+        <hh:align horizontal="${align}" vertical="BASELINE"/>
+        <hh:heading type="NONE" idRef="0" level="0"/>
+        <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>
+        <hh:autoSpacing eAsianEng="0" eAsianNum="0"/>
+        <hh:margin>
+          <hc:intent value="${intent}" unit="HWPUNIT"/>
+          <hc:left value="${left}" unit="HWPUNIT"/>
+          <hc:right value="0" unit="HWPUNIT"/>
+          <hc:prev value="${prev}" unit="HWPUNIT"/>
+          <hc:next value="${next}" unit="HWPUNIT"/>
+        </hh:margin>
+        <hh:lineSpacing type="PERCENT" value="${lineSp}" unit="HWPUNIT"/>
+        <hh:border borderFillIDRef="2" offsetLeft="0" offsetRight="0" offsetTop="0" offsetBottom="0" connect="0" ignoreMargin="0"/>
+      </hh:paraPr>`;
+
+            const makeBorderFill = (id, l, r, t, b, bg = null) => `
+      <hh:borderFill id="${id}" threeD="0" shadow="0" centerLine="NONE" breakCellSeparateLine="0">
+        <hh:slash type="NONE" Crooked="0" isCounter="0"/>
+        <hh:backSlash type="NONE" Crooked="0" isCounter="0"/>
+        <hh:leftBorder type="${l[0]}" width="${l[1]}" color="${l[2]}"/>
+        <hh:rightBorder type="${r[0]}" width="${r[1]}" color="${r[2]}"/>
+        <hh:topBorder type="${t[0]}" width="${t[1]}" color="${t[2]}"/>
+        <hh:bottomBorder type="${b[0]}" width="${b[1]}" color="${b[2]}"/>
+        <hh:diagonal type="SOLID" width="0.1 mm" color="#000000"/>
+        ${bg ? `<hc:fillBrush><hc:winBrush faceColor="${bg}" hatchColor="#999999" alpha="0"/></hc:fillBrush>` : ''}
+      </hh:borderFill>`;
+
+            const N = ['NONE', '0.1 mm', '#000000'];
+            const S1 = ['SOLID', '0.12 mm', '#000000'];
+            const S4 = ['SOLID', '0.4 mm', '#000000'];
+            const DOT1 = ['DOT', '0.1 mm', '#000000'];
+
+            const headerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<hh:head xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" version="1.5" secCnt="1">
+  <hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/>
+  <hh:refList>
+    <hh:fontfaces itemCnt="7">
+      ${['HANGUL', 'LATIN', 'HANJA', 'JAPANESE', 'OTHER', 'SYMBOL', 'USER'].map(makeFontFace).join('')}
+    </hh:fontfaces>
+    <hh:borderFills itemCnt="15">
+      ${makeBorderFill(1, N, N, N, N)}
+      ${makeBorderFill(2, N, N, N, N, 'none')}
+      ${makeBorderFill(3, S4, S4, S4, S4, '#DFE6F7')}
+      ${makeBorderFill(4, DOT1, DOT1, DOT1, DOT1, '#CCCCCC')}
+      ${makeBorderFill(5, N, N, N, S1)}
+      ${makeBorderFill(6, DOT1, DOT1, DOT1, DOT1)}
+      ${makeBorderFill(7, N, S1, S4, S1)}
+      ${makeBorderFill(8, S1, S1, S4, S1)}
+      ${makeBorderFill(9, S1, N, S4, S1)}
+      ${makeBorderFill(10, N, S1, S1, S4)}
+      ${makeBorderFill(11, S1, N, S1, S4)}
+      ${makeBorderFill(12, N, N, N, DOT1)}
+      ${makeBorderFill(13, DOT1, N, N, N)}
+      ${makeBorderFill(14, N, DOT1, N, N)}
+      ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
+    </hh:borderFills>
+    <hh:charProperties itemCnt="36">
+      ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
+      ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
+      ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
+      ${makeCharPr(3, 1, 2400, '#0000FF', false, titleRatio, titleSpacing)}
+      ${makeCharPr(4, 1, 1100, '#000000', false, 70, -4)}
+      ${makeCharPr(5, 3, 1200, '#000000', false, 90, -8)}
+      ${makeCharPr(6, 0, 1500, '#000000', true, 94, -2)}
+      ${makeCharPr(7, 2, 1700, '#000000', true, 100, 0)}
+      ${makeCharPr(8, 0, 1200, '#000000', false, 95, -2)}
+      ${makeCharPr(9, 0, 1300, '#000000', true, 100, 0)}
+      ${makeCharPr(10, 0, 1300, '#0000FF', true, 100, 0)}
+      ${makeCharPr(11, 0, 1300, '#000000', false, 90, 0)}
+      ${makeCharPr(12, 0, 1100, '#000000', false, 90, 0)}
+      ${makeCharPr(13, 2, 1600, '#000000', false, 95, 0)}
+      ${makeCharPr(14, 0, 1500, '#000000', false, 95, -2)}
+      ${makeCharPr(15, 1, 1100, '#000000', false, 87, -5)}
+      ${makeCharPr(16, 1, 1100, '#000000', false, 85, -25)}
+      ${makeCharPr(17, 3, 1200, '#000000', false, 82, -14)}
+      ${makeCharPr(18, 0, 1200, '#000000', true, 91, -13)}
+      ${makeCharPr(19, 0, 1200, '#000000', true, bldRatio, bldSpacing)}
+      ${makeCharPr(20, 0, 1300, '#000000', false, bldRatio, bldSpacing)}
+      ${makeCharPr(21, 0, 1100, '#000000', false, spRatio, spSpacing)}
+      ${makeCharPr(22, 3, 1250, '#000000', true, 90, 0)}
+      ${makeCharPr(23, 3, 1250, '#000000', false, 90, -2)}
+      ${makeCharPr(24, 0, 1400, '#000000', true, 90, -2)}
+      ${makeCharPr(25, 0, 1200, '#000000', false, 90, -4)}
+      ${makeCharPr(26, 2, 1600, '#000000', false, 95, -18)}
+      ${makeCharPr(27, 0, 1500, '#000000', false, 95, -18)}
+      ${makeCharPr(28, 0, 1200, '#0000FF', true, 95, -2)}
+      ${makeCharPr(29, 0, 1200, '#FF0000', true, 95, -2)}
+      ${makeCharPr(30, 0, 1500, '#000000', true, 94, -12)}
+      ${makeCharPr(31, 0, 1300, '#000000', false, 90, -12)}
+      ${makeCharPr(32, 0, 1500, '#000000', true, 94, -4)}
+      ${makeCharPr(33, 0, 1300, '#000000', false, 90, -4)}
+      ${makeCharPr(34, 0, 1300, '#0000FF', true, 94, -2)}
+      ${makeCharPr(35, 1, 2400, '#FF0000', false, titleRatio, titleSpacing)}
+    </hh:charProperties>
+    <hh:tabProperties itemCnt="1">
+      <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
+    </hh:tabProperties>
+    <hh:numberings itemCnt="1">
+      <hh:numbering id="1" start="0">
+        <hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead>
+      </hh:numbering>
+    </hh:numberings>
+    <hh:paraProperties itemCnt="9">
+      ${makeParaPr(0, 'LEFT', 0, 0, 60, 138, 0)}
+      ${makeParaPr(1, 'RIGHT', 0, 0, 60, 130, 0)}
+      ${makeParaPr(2, 'CENTER', 0, 0, 60, 128, 0)}
+      ${makeParaPr(3, 'LEFT', 0, 320, 160, 168, 0)}
+      ${makeParaPr(4, 'LEFT', 480, 40, 150, 168, 0)}
+      ${makeParaPr(5, 'LEFT', 1000, 0, 80, 135, 0)}
+      ${makeParaPr(6, 'LEFT', 480, 0, 90, 142, -17500)}
+      ${makeParaPr(7, 'LEFT', 0, 160, 80, 138, 0)}
+      ${makeParaPr(8, 'LEFT', 480, 0, 70, 138, 0)}
+    </hh:paraProperties>
+    <hh:styles itemCnt="1">
+      <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
+    </hh:styles>
+  </hh:refList>
+  <hh:compatibleDocument targetProgram="HWP201X"><hh:layoutCompatibility/></hh:compatibleDocument>
+  <hh:docOption><hh:linkinfo path="" pageInherit="0" footnoteInherit="0"/></hh:docOption>
+  <hh:trackchageConfig flags="56"/>
+</hh:head>`;
+
+            const versionXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<hv:HCFVersion xmlns:hv="http://www.hancom.co.kr/hwpml/2011/version" tagetApplication="WORDPROCESSOR" major="5" minor="1" micro="1" buildNumber="0" os="1" xmlVersion="1.5" application="Hancom Office Hangul" appVersion="12, 0, 0, 0"/>`;
+
+            const containerXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf">
+  <ocf:rootfiles>
+    <ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/>
+  </ocf:rootfiles>
+</ocf:container>`;
+
+            const manifestXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<odf:manifest xmlns:odf="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0"/>`;
+
+            const contentHpf = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<opf:package xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hp10="http://www.hancom.co.kr/hwpml/2016/paragraph" xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core" xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head" xmlns:hhs="http://www.hancom.co.kr/hwpml/2011/history" xmlns:hm="http://www.hancom.co.kr/hwpml/2011/master-page" xmlns:hpf="http://www.hancom.co.kr/schema/2011/hpf" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf/" xmlns:ooxmlchart="http://www.hancom.co.kr/hwpml/2016/ooxmlchart" xmlns:hwpunitchar="http://www.hancom.co.kr/hwpml/2016/HwpUnitChar" xmlns:epub="http://www.idpf.org/2007/ops" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0" version="" unique-identifier="" id="">
+  <opf:metadata>
+    <opf:title>${esc(d.fullDocTitle)}</opf:title>
+    <opf:language>ko</opf:language>
+  </opf:metadata>
+  <opf:manifest>
+    <opf:item id="header" href="Contents/header.xml" media-type="application/xml"/>
+    <opf:item id="section0" href="Contents/section0.xml" media-type="application/xml"/>
+    <opf:item id="image1" href="BinData/image1.jpg" media-type="image/jpeg" isEmbeded="1"/>
+  </opf:manifest>
+  <opf:spine>
+    <opf:itemref idref="header" linear="yes"/>
+    <opf:itemref idref="section0" linear="yes"/>
+  </opf:spine>
+</opf:package>`;
+
+            return buildStoreZipUint8Array([
+                { name: 'mimetype', data: 'application/hwp+zip' },
+                { name: 'version.xml', data: versionXml },
+                { name: 'META-INF/container.xml', data: containerXml },
+                { name: 'META-INF/manifest.xml', data: manifestXml },
+                { name: 'Contents/content.hpf', data: contentHpf },
+                { name: 'Contents/header.xml', data: headerXml },
+                { name: 'Contents/section0.xml', data: section0Xml },
+                { name: 'BinData/image1.jpg', data: base64ToUint8Array(HWPX_SEOUL_LOGO_JPG_B64) }
+            ]);
+        }
+
+        const generateHwpReportBtn = document.getElementById('generateHwpReportBtn');
+        if (generateHwpReportBtn) {
+            generateHwpReportBtn.addEventListener('click', () => {
+                try {
+                    flushReportUpdate();
+                    const data = collectReportDataForHwpx();
+                    const hwpxBytes = buildDisasterReportHwpxBytes(data);
+                    const blob = new Blob([hwpxBytes], { type: 'application/hwp+zip' });
+                    const safeTitle = data.fullDocTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '재난상황_대응보고서';
+                    const fileName = `${safeTitle}(${data.fileDateTag}).hwpx`;
+                    const blobUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+                    showToast(`한글 보고서(${fileName}) 파일이 생성되었습니다.`);
+                } catch (err) {
+                    console.error('HWPX generation failed:', err);
+                    showToast('한글 보고서 파일 생성 중 오류가 발생했습니다.');
+                }
+            });
         }
 
         copyBtn.addEventListener('click', () => {
