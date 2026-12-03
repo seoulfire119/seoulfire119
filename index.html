@@ -21025,17 +21025,19 @@
 
             // 1번 제목 및 단계 (예: 종로구 일반건축물 화재 대응 보고(1보))
             const disasterType = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
+            const isRescue = (disasterType === '구조');
             const titleLoc = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
             const stepRaw = (titleStepInput && titleStepInput.value) ? titleStepInput.value.trim() : '';
             const stepLabel = stepRaw || '1보';
+            const isRescueEndStep = isRescue && /상황\s*종료|현장\s*활동\s*종료|최종/.test(stepLabel);
+            const displayStepLabel = isRescueEndStep ? '최종' : stepLabel;
             const titleMainPrefix = `${titleLoc || '서울특별시'} ${disasterType} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
-            const titleStepSuffix = `(${stepLabel})`;
-            const titleStepIsRed = /초진|완진/.test(stepLabel);
+            const titleStepSuffix = `(${displayStepLabel})`;
+            const titleStepIsRed = /초진|완진|최종/.test(displayStepLabel);
             const fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
 
             // 제목 아래 파란색 박스 문구 & 발생개요 '개요' 문구
             const subjectPrefix = titleLoc || '서울특별시';
-            const overviewText = `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`;
 
             let guName = '';
             const guMatch = `${titleLoc} ${eventAddrInput ? eventAddrInput.value : ''} ${safetyMapRawInput ? safetyMapRawInput.value : ''}`.match(/([가-힣]{1,5}구)(?=\s|$)/);
@@ -21074,10 +21076,26 @@
             const tChojin = formatTime(timeChojin ? timeChojin.value : '');
             const tWanjin = formatTime(timeWanjin ? timeWanjin.value : '');
 
+            let tSituationEnd = '';
+            document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
+                const l = (row.querySelector('.dyn-label')?.value || '').trim();
+                const tRaw = (row.querySelector('.dyn-time')?.value || '').trim();
+                const ft = formatTime(tRaw);
+                if (l && ft && /상황\s*종료|현장\s*활동\s*종료|활동\s*종료/.test(l)) {
+                    tSituationEnd = ft;
+                }
+            });
+
             const dateTimePrefix = `${yyyy}. ${mm}. ${dd}.(${dayNm}) ${tJiryeong || `${hh}:${mi}`} ~`;
             let dateTimeEndTime = '';
             let dateTimeEndLabel = '';
-            if (/초진/.test(stepLabel)) {
+            if (isRescueEndStep) {
+                const endT = tSituationEnd || tWanjin || '';
+                if (endT) {
+                    dateTimeEndTime = endT;
+                    dateTimeEndLabel = '현장활동종료';
+                }
+            } else if (/초진/.test(stepLabel)) {
                 if (tChojin) {
                     dateTimeEndTime = tChojin;
                     dateTimeEndLabel = '초진';
@@ -21088,7 +21106,10 @@
                     dateTimeEndLabel = '완진';
                 }
             } else {
-                if (tWanjin) {
+                if (isRescue && tSituationEnd) {
+                    dateTimeEndTime = tSituationEnd;
+                    dateTimeEndLabel = '현장활동종료';
+                } else if (tWanjin) {
                     dateTimeEndTime = tWanjin;
                     dateTimeEndLabel = '완진';
                 } else if (tChojin) {
@@ -21142,7 +21163,12 @@
                 }
             });
             const issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
-            const blueBoxText = `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
+            const blueBoxText = isRescue
+                ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조에 총력 대응한 사고임`
+                : `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
+            const overviewText = isRescue
+                ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
+                : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`;
 
             if (timelineRaw.length > 0) {
                 const anchor = timelineRaw[0].mins;
@@ -21170,16 +21196,18 @@
             const bldArea = bldAreaRaw ? formatArea(bldAreaRaw) : '-';
             const bldAprRaw = formatAprDate((bldAprDateInput && bldAprDateInput.value.trim()) || (bldItem && bldItem.useAprDay ? String(bldItem.useAprDay) : ''));
             const bldApr = bldAprRaw ? bldAprRaw.replace(/-/g, '.') + '.' : '-';
-            const spStatus = (typeof currentSprinklerInstalledText !== 'undefined' && currentSprinklerInstalledText)
-                ? currentSprinklerInstalledText
-                : ((typeof currentFacilitySelectedBld !== 'undefined' && currentFacilitySelectedBld && currentFacilitySelectedBld.sprinklerText)
-                    ? currentFacilitySelectedBld.sprinklerText
-                    : '미설치');
+            const rawSelSp = (selBld && selBld.sprinklerText) ? String(selBld.sprinklerText).trim() : '';
+            const isUnconfirmedPartialSp = rawSelSp.includes('확인필요') || (rawSelSp.includes('(해당 층)') && !(selBld && selBld.sprinklerConfirmedFloor));
+            const rawSpForHwpx = (typeof currentSprinklerInstalledText !== 'undefined' && currentSprinklerInstalledText)
+                ? String(currentSprinklerInstalledText).trim()
+                : (rawSelSp || '미설치');
+            const spStatus = (isRescue || isUnconfirmedPartialSp || rawSpForHwpx.includes('확인필요')) ? '' : rawSpForHwpx;
             const hhldText = hhldNum > 0 ? `${hhldNum}세대` : '-';
 
             const mob = parseMobilizationFromSafetyMap(safetyMapRawInput ? safetyMapRawInput.value : '');
 
             return {
+                isRescue,
                 titleMainPrefix,
                 titleStepSuffix,
                 titleStepIsRed,
@@ -21244,7 +21272,7 @@
                 visualLen(`ㅇ 구    조 : ${d.bldStructLine}`),
                 visualLen(`ㅇ 연 면 적 : ${d.bldArea}`),
                 visualLen(`ㅇ 사용승인 : ${d.bldApr}`),
-                visualLen(`ㅇ S/P 여부 : ${d.spStatus}`)
+                (d.spStatus && !String(d.spStatus).includes('확인필요')) ? visualLen(`ㅇ S/P 여부 : ${d.spStatus}`) : 0
             );
             let bldRatio = 90, bldSpacing = -4;
             if (bldMaxVLen > 26) { bldRatio = 74; bldSpacing = -16; }
@@ -21413,7 +21441,7 @@
                     ${makeCell(0, 0, W, 2050, 4,
                         multiRunPara([
                             { c: 9, t: '☞ 중점대응 : ' },
-                            { c: 10, t: '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파' }
+                            { c: 10, t: d.isRescue ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선' : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파' }
                         ], 0),
                         1, 1, { l: 283, r: 283, t: 141, b: 141 }
                     )}
@@ -21428,13 +21456,16 @@
             const INNER_W = W - 440;
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
-            const bldTextParas = [
+            const bldTextRows = [
                 multiRunPara([{ c: 19, t: 'ㅇ 용    도 : ' }, { c: 20, t: d.bldUsageTitle }], 0),
                 multiRunPara([{ c: 19, t: 'ㅇ 구    조 : ' }, { c: 20, t: d.bldStructLine }], 0),
                 multiRunPara([{ c: 19, t: 'ㅇ 연 면 적 : ' }, { c: 20, t: d.bldArea }], 0),
-                multiRunPara([{ c: 19, t: 'ㅇ 사용승인 : ' }, { c: 20, t: d.bldApr }], 0),
-                multiRunPara([{ c: 19, t: 'ㅇ S/P 여부 : ' }, { c: 20, t: d.spStatus }], 0)
-            ].join('');
+                multiRunPara([{ c: 19, t: 'ㅇ 사용승인 : ' }, { c: 20, t: d.bldApr }], 0)
+            ];
+            if (d.spStatus && !String(d.spStatus).includes('확인필요')) {
+                bldTextRows.push(multiRunPara([{ c: 19, t: 'ㅇ S/P 여부 : ' }, { c: 20, t: d.spStatus }], 0));
+            }
+            const bldTextParas = bldTextRows.join('');
 
             const innerBldTbl = `
             <hp:p paraPrIDRef="0" styleIDRef="0">
@@ -21503,9 +21534,9 @@
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '동원현황 : ' }, { c: 26, t: d.mobMain }, { c: 27, t: d.mobDetail }], 3)}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '주요 조치사항' }], 3)}
-  ${para(`ㅇ (지휘통제) ${d.stationShort} 긴급구조지휘대 현장지휘 및 본부 현장지휘팀 지원`, 6, 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (지휘통제) ' }, { c: 32, t: `${d.stationShort} 긴급구조현장지휘대 현장지휘 및 본부 현장지휘팀 지원` }], 4)}
   ${multiRunPara([{ c: 6, t: 'ㅇ (상황전파) ' }, { c: 30, t: '선착대 도착 시 상황전파 및 다수 기관 협업 체계 가동' }, { c: 31, t: '(경찰, 구청 등)' }], 4)}
-  ${multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 30, t: '다수 소방력' }, { c: 31, t: d.forceSummary }, { c: 30, t: ' 투입 화재진압 및 인명구조 실시' }], 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 30, t: '다수 소방력' }, { c: 31, t: d.forceSummary }, { c: 30, t: d.isRescue ? ' 투입 인명탐색 및 구조 실시' : ' 투입 화재진압 및 인명구조 실시' }], 4)}
   ${para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 병원이송 대비', 6, 4)}
   ${multiRunPara([{ c: 6, t: 'ㅇ (현장통제) ' }, { c: 32, t: '2차 피해 방지를 위한 현장통제 및 주변 교통통제' }, { c: 33, t: `(${d.stationShort}경찰서)` }], 4)}
 </hs:sec>`;
