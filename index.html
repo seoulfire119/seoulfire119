@@ -1520,6 +1520,7 @@
             width: 100%;
             min-height: 38px;
             height: 100%;
+            cursor: text;
             box-sizing: border-box;
             font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
         }
@@ -1557,9 +1558,9 @@
         }
         .smart-textarea {
             grid-area: 1 / 1 / 2 / 2;
+            align-self: center;
             width: 100%;
-            height: 100%;
-            min-height: 38px;
+            min-height: 26px;
             padding: 4px 3px;
             margin: 0;
             background: transparent;
@@ -18109,13 +18110,108 @@
 
 
 
-        // 소방안전지도 텍스트 파싱 및 전체 필드 자동 세팅
-        function parseAndApplySafetyMapText(rawText) {
+        // 소방안전지도 텍스트 파싱 및 전체 필드 자동 세팅 (재입력 시에는 2번 도로명주소, 4번 진압/구조/구급, 보라색 차량·인원만 최신화)
+        function parseAndApplySafetyMapText(rawText, options = {}) {
             if (!rawText || !rawText.trim()) {
                 showToast('소방안전지도 텍스트를 먼저 입력해 주세요.');
                 return;
             }
+            const isReinput = Boolean(options && options.isReinput);
             try {
+            if (isReinput) {
+                // 1) 2번 도로명주소 최신화
+                try {
+                    const jibunMatch = rawText.match(/법정동주소[ \t:]*([^\r\n]*)/);
+                    const roadMatch = rawText.match(/도로명주소[ \t:]*([^\r\n]*)/);
+                    const policeLocMatch = rawText.match(/\[?\s*재난위치\s*\]?[ \t:]*(?:\([가-힣A-Za-z0-9]+\))?\s*([^\n\[<,]+)/);
+
+                    const cleanSafetyMapFieldLine = (str, nextLabelsRegex) => {
+                        if (!str) return '';
+                        let v = str.trim();
+                        if (nextLabelsRegex) v = v.replace(nextLabelsRegex, '').trim();
+                        return v;
+                    };
+                    const rawJibunVal = cleanSafetyMapFieldLine(
+                        jibunMatch ? jibunMatch[1] : '',
+                        /(?:도로명주소|취약지역|관할서|재난종별|신고접수|출동지령|현장도착).*$/
+                    );
+                    let rawRoadVal = cleanSafetyMapFieldLine(
+                        roadMatch ? roadMatch[1] : '',
+                        /(?:취약지역|법정동주소|관할서|재난종별|신고접수|출동지령|현장도착).*$/
+                    );
+                    const isInvalidRoadAddr = (val) => {
+                        if (!val) return true;
+                        const t = val.trim();
+                        if (!t || t === '-' || t === '없음' || t === '미상') return true;
+                        if (/^(?:취약지역|취약대상|관할서|재난종별|신고접수|출동지령|현장도착|내용|비고)/.test(t)) return true;
+                        return false;
+                    };
+                    if (isInvalidRoadAddr(rawRoadVal)) rawRoadVal = '';
+
+                    if (rawRoadVal) {
+                        let roadVal = rawRoadVal
+                            .replace(/^서울특별시\s*/, '')
+                            .replace(/^서울시\s*/, '')
+                            .replace(/[,(].*$/, '')
+                            .trim();
+                        const rm = roadVal.match(/([가-힣A-Za-z0-9]+(?:대로|로|길)(?:\d+길)?)\s*(지하\s*)?(\d{1,5}(?:-\d{1,4})?)/);
+                        if (rm) roadVal = `${rm[1]} ${rm[2] || ''}${rm[3]}`.trim();
+                        if (roadVal) eventAddrInput.value = roadVal;
+                    } else if (rawJibunVal) {
+                        let jibunClean = rawJibunVal
+                            .replace(/^서울특별시\s*/, '')
+                            .replace(/^서울시\s*/, '')
+                            .replace(/[,(].*$/, '')
+                            .trim();
+                        const jm = jibunClean.match(/([가-힣]+(?:\d+가)?\d*동|[가-힣]+\d+가)\s+(산\s+)?(\d{1,4}(?:-\d{1,4})?)/);
+                        if (jm) jibunClean = `${jm[1]} ${jm[2] || ''}${jm[3]}`.trim();
+                        if (jibunClean) eventAddrInput.value = jibunClean;
+                    } else if (policeLocMatch && policeLocMatch[1]) {
+                        let pLoc = policeLocMatch[1]
+                            .replace(/위치값.*$/, '')
+                            .replace(/^서울특별시\s*/, '')
+                            .replace(/^서울시\s*/, '')
+                            .replace(/[,(].*$/, '')
+                            .trim();
+                        const pm = pLoc.match(/([가-힣A-Za-z0-9]+(?:대로|로|길)(?:\d+길)?)\s*(지하\s*)?(\d{1,5}(?:-\d{1,4})?)/);
+                        if (pm) pLoc = `${pm[1]} ${pm[2] || ''}${pm[3]}`.trim();
+                        if (pLoc) eventAddrInput.value = pLoc;
+                    }
+                } catch (eAddr) { console.warn('재입력 주소 파싱 예외:', eAddr); }
+
+                // 2) 4번 진압, 구조, 구급 차량 숫자 최신화
+                try {
+                    const lines = rawText.split(/\r?\n/);
+                    let pumpListCount = 0;
+                    let rescue100Count = 0;
+                    let gugeupListCount = 0;
+
+                    lines.forEach(line => {
+                        const trimmed = line.trim();
+                        if (!trimmed) return;
+                        if (/(_펌프\b|\s펌프차\()/.test(trimmed)) pumpListCount++;
+                        if (/100_구조\b/.test(trimmed) || (/100/.test(trimmed) && /구조대차/.test(trimmed))) rescue100Count++;
+                        if (/(_구급\b|구급차)/.test(trimmed)) gugeupListCount++;
+                    });
+
+                    const summaryPumpMatch = rawText.match(/펌\s*:\s*(\d+)/);
+                    const summaryGugeupMatch = rawText.match(/급\s*:\s*(\d+)/);
+
+                    const finalPumpCnt = pumpListCount > 0 ? pumpListCount : (summaryPumpMatch ? parseInt(summaryPumpMatch[1], 10) : 0);
+                    const finalRescue100Cnt = rescue100Count;
+                    const finalGugeupCnt = gugeupListCount > 0 ? gugeupListCount : (summaryGugeupMatch ? parseInt(summaryGugeupMatch[1], 10) : 0);
+
+                    jinapCntInput.value = String(finalPumpCnt);
+                    gujoCntInput.value = String(finalRescue100Cnt);
+                    gugeupCntInput.value = String(finalGugeupCnt);
+                } catch (eVeh) { console.warn('재입력 차량 대수 계산 예외:', eVeh); }
+
+                // 3) 아래 보라색 글씨(차량 대수, 인원) 및 보고서 반영
+                if (typeof updateDispatchMobilizationPreview === 'function') updateDispatchMobilizationPreview();
+                assembleReportText();
+                showToast('도로명주소, 차량 대수 및 동원 인원이 최신화되었습니다.');
+                return;
+            }
 
             // 1. 재난종별 -> 1번 재난 유형
             let isRescueDisaster = false;
@@ -18394,6 +18490,7 @@
             }
         }
 
+        let isSafetyMapReinputMode = false;
         let safetyMapHandledByPaste = false;
         if (safetyMapRawInput) {
             safetyMapRawInput.addEventListener('paste', (e) => {
@@ -18405,8 +18502,10 @@
                 setTimeout(() => {
                     const val = pastedText || safetyMapRawInput.value;
                     if (val && val.trim()) {
+                        const reinputFlag = isSafetyMapReinputMode;
+                        isSafetyMapReinputMode = false;
                         safetyMapRawInput.value = val;
-                        parseAndApplySafetyMapText(val);
+                        parseAndApplySafetyMapText(val, { isReinput: reinputFlag });
                         setSafetyMapInputHidden(true);
                     }
                     safetyMapHandledByPaste = false;
@@ -18415,13 +18514,16 @@
             safetyMapRawInput.addEventListener('input', () => {
                 if (safetyMapHandledByPaste) return;
                 if (safetyMapRawInput.value.trim().length > 0) {
-                    parseAndApplySafetyMapText(safetyMapRawInput.value);
+                    const reinputFlag = isSafetyMapReinputMode;
+                    isSafetyMapReinputMode = false;
+                    parseAndApplySafetyMapText(safetyMapRawInput.value, { isReinput: reinputFlag });
                     setSafetyMapInputHidden(true);
                 }
             });
         }
         if (reinputSafetyMapBtn) {
             reinputSafetyMapBtn.addEventListener('click', () => {
+                isSafetyMapReinputMode = true;
                 safetyMapRawInput.value = '';
                 setSafetyMapInputHidden(false);
                 safetyMapRawInput.focus();
@@ -21244,6 +21346,11 @@
                     timelineRaw.push({ text: `${l}(${ft})`, kind: 'blue', mins: parseMins(ft), order: tlOrder++ });
                 }
             });
+            const sec1TextForStage = (pSection1 && pSection1.value) ? pSection1.value : '';
+            for (const m of sec1TextForStage.matchAll(/대응\s*([123])\s*단계/g)) {
+                const sNum = parseInt(m[1], 10);
+                if (sNum > maxResponseStage) maxResponseStage = sNum;
+            }
             const issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
             const blueBoxText = isRescue
                 ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
@@ -21937,15 +22044,16 @@
                 const flowH = flowEl ? flowEl.offsetHeight : 0;
                 const textScrollH = textarea.scrollHeight;
                 
-                const contentH = Math.max(flowH + 10, textScrollH);
-                const targetH = Math.max(38, contentH);
+                const contentH = Math.max(flowH + 8, textScrollH);
+                const cellMinH = Math.max(38, contentH);
+                const textareaH = Math.max(26, contentH);
 
-                textarea.style.height = targetH + 'px';
-                overlay.style.minHeight = targetH + 'px';
+                textarea.style.height = textareaH + 'px';
+                overlay.style.minHeight = cellMinH + 'px';
 
                 const container = textarea.closest('.smart-input-container');
                 if (container) {
-                    container.style.minHeight = targetH + 'px';
+                    container.style.minHeight = cellMinH + 'px';
                     container.style.height = '100%';
                 }
 
@@ -21989,6 +22097,22 @@
                     autoResize();
                 }
             });
+
+            const smartContainer = textarea.closest('.smart-input-container');
+            if (smartContainer && !smartContainer.dataset.smartFocusBound) {
+                smartContainer.dataset.smartFocusBound = '1';
+                const focusTextareaAtEnd = (e) => {
+                    if (e.target === textarea) return;
+                    if (e.type === 'mousedown') e.preventDefault();
+                    textarea.focus();
+                    try {
+                        const len = textarea.value.length;
+                        textarea.setSelectionRange(len, len);
+                    } catch (_) {}
+                };
+                smartContainer.addEventListener('mousedown', focusTextareaAtEnd);
+                smartContainer.addEventListener('click', focusTextareaAtEnd);
+            }
 
             autoResize();
             requestAnimationFrame(autoResize);
@@ -23263,6 +23387,58 @@
             return getShiftWindowBounds(date).shiftKey;
         }
 
+        function getNextEvenDayReloadMs(date = new Date()) {
+            const now = new Date(date);
+            const candidate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 0, 0, 0);
+            if (candidate.getTime() <= now.getTime()) {
+                candidate.setDate(candidate.getDate() + 1);
+            }
+            while (candidate.getDate() % 2 !== 0) {
+                candidate.setDate(candidate.getDate() + 1);
+            }
+            return candidate.getTime();
+        }
+
+        const nextEvenDayReloadMs = getNextEvenDayReloadMs();
+        let isShiftAutoReloading = false;
+        let shiftRolloverTimer = null;
+
+        function triggerDailyShiftResetReload() {
+            if (isShiftAutoReloading) return;
+            isShiftAutoReloading = true;
+            try {
+                const { shiftKey: newKey } = getShiftWindowBounds();
+                cleanupExpiredShiftKeys(newKey);
+                historyArchive = [];
+            } catch (e) {}
+            try {
+                window.location.reload();
+            } catch (e) {
+                window.location.href = window.location.href;
+            }
+        }
+
+        function checkAndHandleShiftRollover() {
+            if (Date.now() >= nextEvenDayReloadMs) {
+                triggerDailyShiftResetReload();
+                return true;
+            }
+            return false;
+        }
+
+        function scheduleNextShiftAutoReload() {
+            if (shiftRolloverTimer) {
+                clearTimeout(shiftRolloverTimer);
+                shiftRolloverTimer = null;
+            }
+            const delay = Math.max(1000, nextEvenDayReloadMs - Date.now() + 500);
+            shiftRolloverTimer = setTimeout(() => {
+                if (!checkAndHandleShiftRollover()) {
+                    scheduleNextShiftAutoReload();
+                }
+            }, delay);
+        }
+
         function cleanupExpiredShiftKeys(currentKey) {
             try {
                 for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -23304,6 +23480,11 @@
         }
 
         function saveToLocalStorageHistory() {
+            if (isShiftAutoReloading) return;
+            if (Date.now() >= nextEvenDayReloadMs) {
+                triggerDailyShiftResetReload();
+                return;
+            }
             try {
                 const { shiftKey } = getShiftWindowBounds();
                 pruneHistoryArchiveToCurrentShift();
@@ -23517,6 +23698,7 @@
             activeTabId = tabId;
             const d = tab.data || {};
 
+            isSafetyMapReinputMode = false;
             if (safetyMapRawInput) {
                 safetyMapRawInput.value = d.safetyMapRaw || '';
                 setSafetyMapInputHidden(Boolean(d.safetyMapRaw && d.safetyMapRaw.trim()));
@@ -23777,6 +23959,7 @@
                         cur.defaultName = '상황 1';
                     }
                     cur.name = cur.defaultName || '상황 1';
+                    isSafetyMapReinputMode = false;
                     loadTabData(cur.id);
                     setSafetyMapInputHidden(false);
                     resetWorkspaceScrollToTop();
@@ -23989,10 +24172,26 @@
         }
 
         window.addEventListener('pagehide', () => {
+            if (isShiftAutoReloading || Date.now() >= nextEvenDayReloadMs) return;
             try {
                 saveCurrentTabData();
                 saveToLocalStorageHistory();
             } catch (e) {}
+        });
+
+        // 짝수날 09시 자동 새로고침 및 리셋 (PC 창 유지 + 모바일 절전/백그라운드 복귀 모두 대응)
+        scheduleNextShiftAutoReload();
+        setInterval(checkAndHandleShiftRollover, 30 * 1000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                checkAndHandleShiftRollover();
+            }
+        });
+        window.addEventListener('focus', () => {
+            checkAndHandleShiftRollover();
+        });
+        window.addEventListener('pageshow', () => {
+            checkAndHandleShiftRollover();
         });
 
                 // PC 키보드 단축키 처리 (Enter: 삭제/초기화 실행, ESC: 취소)
