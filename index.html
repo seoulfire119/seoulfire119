@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>재난상황 리포트 자동 생성기</title>
+    <title>AI 스마트 재난상황관리 시스템</title>
 
     <!-- html2canvas 라이브러리 (그림 파일 고화질 저장용) -->
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -108,6 +108,14 @@
         }
         .header-btn:hover {
             background: #334155;
+        }
+        #resetModalOpenBtn {
+            border: 1.5px solid #ffffff;
+            color: #ffffff;
+        }
+        #resetModalOpenBtn:hover {
+            background: #334155;
+            border-color: #ffffff;
         }
 
         .tab-bar {
@@ -2381,7 +2389,7 @@
         <header class="app-header">
             <div class="brand">
                 <span class="badge">REPORTS</span>
-                <span class="brand-title">재난상황 리포트 자동 생성기</span>
+                <span class="brand-title">AI 스마트 재난상황관리 시스템</span>
             </div>
             <div class="hdr-btns">
                 <button id="historyModalOpenBtn" type="button" class="header-btn">📋 이전 기록 불러오기</button>
@@ -2661,7 +2669,7 @@
 
                 <!-- 소방 특수차 현황 버튼 -->
                 <button id="specialVehicleModalOpenBtn" type="button" class="special-vehicle-top-btn">
-                    <span>🚒 소방 특수차 현황</span>
+                    <span>🚒 소방자원 현황(특수차)</span>
                 </button>
 
                 <!-- 시설물(터널, 대교 등) 정보 버튼 -->
@@ -2957,7 +2965,7 @@
                 <div style="background: #0f172a; color: #ffffff; padding: 13px 18px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #1e293b; flex-shrink: 0;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <span style="font-size: 18px;">🚒</span>
-                        <span style="font-size: 16px; font-weight: 900; letter-spacing: -0.02em;">소방 특수차 현황</span>
+                        <span style="font-size: 16px; font-weight: 900; letter-spacing: -0.02em;">소방자원 현황(특수차)</span>
                     </div>
                     <button id="specialVehicleCloseXBtn" type="button" style="background: none; border: none; color: #94a3b8; font-size: 24px; font-weight: 900; line-height: 1; cursor: pointer;">&times;</button>
                 </div>
@@ -24800,7 +24808,7 @@
         }
 
         // 소방안전지도 원문 및 신고내용에서 선착대(가장 빠른 도착시각의 소방대) / 초진 / 완진 / 임시의료소 정밀 추출
-        function parseSection1ForTimeline(text, fallbackArrivalHHMM = '', chuldongHHMM = '') {
+        function parseSection1ForTimeline(text, fallbackArrivalHHMM = '', chuldongHHMM = '', skipSec2Sync = false) {
             if (!text && !fallbackArrivalHHMM) return;
             const fullText = String(text || '');
 
@@ -24904,8 +24912,8 @@
                 // 본문에 소방대 명칭이 없더라도 기존에 입력된 선착대(unitSeonchak.value)는 절대 지우지 않고 유지
             }
 
-            // 6. 6번 소방 대응상황에 선착대 명칭/도착시 반영
-            if (unitSeonchak.value.trim() || timeSeonchak.value.trim()) {
+            // 6. 6번 소방 대응상황에 선착대 명칭/도착시 반영 (재입력 모드에서는 기존 작성 내용 보존)
+            if (!skipSec2Sync && (unitSeonchak.value.trim() || timeSeonchak.value.trim())) {
                 syncSeonchakToSec2(sanitizeSeonchakUnitValue(unitSeonchak.value));
             }
         }
@@ -25175,10 +25183,30 @@
                     gugeupCntInput.value = String(finalGugeupCnt);
                 } catch (eVeh) { console.warn('재입력 차량 대수 계산 예외:', eVeh); }
 
-                // 3) 아래 보라색 글씨(차량 대수, 인원) 및 보고서 반영
+                // 3) 3번 출동타임라인 시간 최신화 (신고접수, 출동지령, 현장도착/선착대, 임시의료소, 초진, 완진)
+                try {
+                    const extractReinputHHMM = (label) => {
+                        const reg = new RegExp(label + '\\s+(?:\\d{1,2}\\/\\d{1,2}\\s+)?(\\d{1,2}):(\\d{2})');
+                        const m = rawText.match(reg);
+                        return m ? (m[1].padStart(2, '0') + m[2]) : '';
+                    };
+                    let tReJiryeong = extractReinputHHMM('신고접수');
+                    if (!tReJiryeong) {
+                        const pTimeM = rawText.match(/\[?\s*접수일시\s*\]?[ \t:]*\d{4}-\d{2}-\d{2}\s*(\d{2}):(\d{2})/);
+                        if (pTimeM) tReJiryeong = `${pTimeM[1]}${pTimeM[2]}`;
+                    }
+                    const tReChuldong = extractReinputHHMM('출동지령');
+                    const tReArrival = extractReinputHHMM('현장도착');
+
+                    if (tReJiryeong) timeJiryeong.value = tReJiryeong;
+                    if (tReChuldong) timeChuldong.value = tReChuldong;
+                    parseSection1ForTimeline(rawText, tReArrival, tReChuldong, true);
+                } catch (eTime) { console.warn('재입력 출동타임라인 추출 예외:', eTime); }
+
+                // 4) 아래 보라색 글씨(차량 대수, 인원) 및 보고서 반영
                 if (typeof updateDispatchMobilizationPreview === 'function') updateDispatchMobilizationPreview();
                 assembleReportText();
-                showToast('도로명주소, 차량 대수 및 동원 인원이 최신화되었습니다.');
+                showToast('도로명주소, 출동타임라인, 차량 대수 및 동원 인원이 최신화되었습니다.');
                 return;
             }
 
