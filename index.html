@@ -2554,6 +2554,12 @@
                         </div>
                     </div>
 
+                    <!-- 완진 내용 (완진 시간 입력 시 자동 표시) -->
+                    <div id="wanjinContentRow" style="display: none; align-items: center; gap: 4px; margin-top: 2px;">
+                        <span style="font-size: 10px; font-weight: 800; width: 36px; text-align: center; flex-shrink: 0; color: #b91c1c; line-height: 1.15; letter-spacing: -0.05em;">완진<br>내용</span>
+                        <input type="text" id="wanjinContentInput" placeholder="예: 2층 주방 일부소실" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; border-color: #fca5a5; background: #fffafb;" autocomplete="off">
+                    </div>
+
                     <!-- 동적 타임라인 컨테이너 -->
                     <div id="dynamicTimelineContainer" style="display: flex; flex-direction: column; gap: 4px;"></div>
                 </div>
@@ -4125,6 +4131,14 @@
         const timeMedical = document.getElementById('timeMedical');
         const timeChojin = document.getElementById('timeChojin');
         const timeWanjin = document.getElementById('timeWanjin');
+        const wanjinContentRow = document.getElementById('wanjinContentRow');
+        const wanjinContentInput = document.getElementById('wanjinContentInput');
+
+        function syncWanjinContentRowVisibility() {
+            if (!wanjinContentRow || !timeWanjin) return;
+            const hasWanjin = Boolean(timeWanjin.value.trim() || (wanjinContentInput && wanjinContentInput.value.trim()));
+            wanjinContentRow.style.display = hasWanjin ? 'flex' : 'none';
+        }
         const addTimelineBtn = document.getElementById('addTimelineBtn');
         const dynamicTimelineContainer = document.getElementById('dynamicTimelineContainer');
 
@@ -11905,7 +11919,11 @@
             const isMilitary = (primaryCat === 'military');
             const isPower = (primaryCat === 'power');
             const isDetached = (primaryCat === 'detached');
-            const isUndergroundMall = /지하상가|지하가/.test(`${primaryPurpsStr} ${etcPurpsStr}`) && !/터널/.test(subPurps);
+            const undergroundMallCtx = `${primaryPurpsStr} ${etcPurpsStr} ${bldNameHint || ''} ${dongNmFromMeta || ''} ${flrUsageStrings || ''} ${ledgerTypeStr || ''}`;
+            const isUndergroundMall = (
+                /지하상가|지하도상가|지하쇼핑센터|지하쇼핑몰|지하가/.test(undergroundMallCtx) ||
+                (grndFlr === 0 && ugrndFlr >= 1 && (primaryCat === 'sales' || /판매시설|상점|점포|상가|지하도/.test(undergroundMallCtx)))
+            ) && !/터널/.test(undergroundMallCtx);
             const isWoodenStrct = /목구조|일반목구조|통나무구조|목조/.test(`${strctStr} ${combinedContext || ''}`);
 
             // 0. 단독주택 (다가구·다중주택 포함) — 특정소방대상물 스프링클러 의무대상 미해당
@@ -12548,7 +12566,10 @@
             const isCemetery = (primaryCat === 'cemetery');
             const isTourism = (primaryCat === 'tourism');
             const isFuneral = (primaryCat === 'funeral');
-            const isUndergroundMall = /지하상가|지하가/.test(`${primaryPurpsStr} ${etcPurpsStr}`) && !/터널/.test(subPurps);
+            const isUndergroundMall = (
+                /지하상가|지하도상가|지하쇼핑센터|지하쇼핑몰|지하가/.test(fullCtx) ||
+                (grndFlr === 0 && ugrndFlr >= 1 && (primaryCat === 'sales' || /판매시설|상점|점포|상가|지하도/.test(fullCtx)))
+            ) && !/터널/.test(fullCtx);
             const isTraditionalMarket = isSales && /전통시장/.test(fullCtx);
 
             // 용도별 기준치 분류 (PDF 1~33쪽 기준)
@@ -17855,6 +17876,7 @@
                 const rawWanjin = (wanjinM[1] || wanjinM[2]).replace(':', '');
                 if (isValidHHMM(rawWanjin)) {
                     timeWanjin.value = rawWanjin.padStart(4, '0');
+                    syncWanjinContentRowVisibility();
                 }
             }
 
@@ -18403,6 +18425,8 @@
             timeMedical.value = '';
             timeChojin.value = '';
             timeWanjin.value = '';
+            if (wanjinContentInput) wanjinContentInput.value = '';
+            syncWanjinContentRowVisibility();
 
             // 5. 관할서 추출
             try {
@@ -18987,6 +19011,23 @@
                 return { isInstalled: false, type: 'none', text: '', detail: '근린생활시설 - 6층 미만 및 각 층 바닥면적(1,000㎡) 기준 미달로 설치 의무 제외' };
             }
 
+            // [지하상가] (판매시설보다 우선 판정 - PDF p.33 연면적 1,000㎡ 이상)
+            const isUndergroundMallLegacy = !/터널/.test(rawPurps) && (
+                /지하상가|지하도상가|지하쇼핑센터|지하쇼핑몰|지하가/.test(rawPurps) ||
+                (grndFlr === 0 && ugrndFlr >= 1 && (isSales || /판매시설|상점|점포|상가|지하도/.test(rawPurps)))
+            );
+            if (isUndergroundMallLegacy) {
+                if (totArea >= 1000) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 지하상가 연면적 1,000㎡ 이상 (터널 제외)]'
+                    };
+                }
+                return { isInstalled: false, type: 'none', text: '', detail: '지하상가 - 연면적 1,000㎡ 미만 설치 의무 제외' };
+            }
+
             // [판매시설 / 운수시설]
             if (isSales || isTransport) {
                 const facNm = isSales ? '판매시설' : '운수시설';
@@ -19368,7 +19409,14 @@
                     if (mainPurps === '업무시설' || /업무/.test(mainPurps)) {
                         return /오피스텔/.test(mergedPurps) ? '오피스텔' : '업무시설';
                     }
-                    if (mainPurps === '판매시설' || /판매/.test(mainPurps)) return '판매시설';
+                    if (mainPurps === '판매시설' || /판매/.test(mainPurps)) {
+                        const ugrndCnt = parseInt(bestItem.ugrndFlrCnt || '0', 10) || 0;
+                        const isUgMall = !/터널/.test(mergedPurps) && (
+                            /지하상가|지하도상가|지하쇼핑센터|지하쇼핑몰|지하가/.test(`${mergedPurps} ${combinedContext || ''}`) ||
+                            (grnd === 0 && ugrndCnt >= 1)
+                        );
+                        return isUgMall ? '지하상가' : '판매시설';
+                    }
                     if (mainPurps === '운수시설' || /운수/.test(mainPurps)) return '운수시설';
                     if (mainPurps === '운동시설' || /운동/.test(mainPurps)) return '운동시설';
                     if (/문화\s*및\s*집회|문화/.test(mainPurps)) return '문화및집회시설';
@@ -19407,6 +19455,7 @@
                 if (/노유자시설/.test(mergedPurps)) return '노유자시설';
                 if (/숙박시설|호텔|모텔|콘도|여관/.test(mergedPurps)) return '숙박시설';
                 if (/문화\s*및\s*집회|집회시설|공연장|영화관/.test(mergedPurps)) return '문화및집회시설';
+                if (/지하상가|지하도상가|지하쇼핑센터|지하쇼핑몰|지하가/.test(mergedPurps) && !/터널/.test(mergedPurps)) return '지하상가';
                 if (/판매시설|백화점|대형마트|쇼핑몰/.test(mergedPurps)) return '판매시설';
                 if (/운수시설|터미널/.test(mergedPurps)) return '운수시설';
                 if (/운동시설|체육관/.test(mergedPurps)) return '운동시설';
@@ -20287,10 +20336,10 @@
                 orgOffice.checked = true;
             } else if (trimmed === '초진') {
                 applyChojinToSec2();
-            } else if (trimmed === '완진') {
-                applyWanjinToSec2();
+            } else if (trimmed === '완진' || trimmed === '완료') {
+                // 5번 소방 대응상황은 기존에 입력한 내용을 유지 (자동 덮어쓰기 금지)
                 const curSec3 = pSection3.value.trim();
-                // 7번 인명피해 칸이 '확인중', '현재까지 없음'(또는 미입력)에서 변경된 내용(구조, 자력대피 등)이 없을 때만 '없음'으로 세팅
+                // 6번 인명피해 칸이 '확인중', '현재까지 없음'(또는 미입력)에서 변경된 내용(구조, 자력대피 등)이 없을 때만 '없음'으로 세팅
                 if (!curSec3 || curSec3 === '확인중' || curSec3 === '현재까지 없음') {
                     pSection3.value = '없음';
                 }
@@ -20311,17 +20360,31 @@
             triggerUpdateDebounced();
         });
 
-        // 3번 타임라인에서 완진 시간을 변경할 때 6번 소방 대응상황의 ※완진(시간)도 실시간 연동
+        // 3번 타임라인에서 완진 시간을 입력/변경하면 바로 아래 완진 내용 칸 표시 및 최종보고서 실시간 연동
         timeWanjin.addEventListener('input', () => {
-            if (document.activeElement === pSection2) return;
-            const wTime = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
-            const wanjinStr = wTime ? `※완진(${wTime}) - ` : `※완진 - `;
-            const wanjinPat = /※\s*완진(?:\([^)]*\))?\s*-\s*/;
-            if (wanjinPat.test(pSection2.value)) {
-                pSection2.value = pSection2.value.replace(wanjinPat, wanjinStr);
+            syncWanjinContentRowVisibility();
+            if (document.activeElement !== pSection2) {
+                const wTime = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
+                const wanjinStr = wTime ? `※완진(${wTime}) - ` : `※완진 - `;
+                const wanjinPat = /※\s*완진(?:\([^)]*\))?\s*-\s*/;
+                if (wanjinPat.test(pSection2.value)) {
+                    pSection2.value = pSection2.value.replace(wanjinPat, wanjinStr);
+                }
             }
             triggerUpdateDebounced();
         });
+        if (wanjinContentInput) {
+            wanjinContentInput.addEventListener('input', () => {
+                syncWanjinContentRowVisibility();
+                triggerUpdateDebounced();
+            });
+            wanjinContentInput.addEventListener('blur', () => {
+                scheduleAfterImeCommit(() => {
+                    if (document.activeElement === wanjinContentInput) return;
+                    flushReportUpdate();
+                });
+            });
+        }
 
         bldStructureDropdown.addEventListener('change', () => {
             if (bldStructureDropdown.value) {
@@ -20948,7 +21011,13 @@
                 structRow = `- 구조: ${bldStructureInput.value.trim() || '-'} / 연면적: ${formatArea(bldAreaInput.value) || '-'} / 사용승인: ${formatAprDate(bldAprDateInput.value) || '-'}${spReportPart}`;
             }
 
-            const sec2 = formatSec2(getCleanSec2(pSection2.value));
+            let sec2 = formatSec2(getCleanSec2(pSection2.value));
+            const wanjinContentVal = (typeof wanjinContentInput !== 'undefined' && wanjinContentInput) ? wanjinContentInput.value.trim() : '';
+            if (wanjinContentVal) {
+                const wanjinTimeStr = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
+                const wanjinLineStr = wanjinTimeStr ? ` ※완진(${wanjinTimeStr}) - ${wanjinContentVal}` : ` ※완진 - ${wanjinContentVal}`;
+                sec2 = sec2 ? `${sec2}\n${wanjinLineStr}` : wanjinLineStr;
+            }
             
             let sec3 = '';
             const sec3Raw = pSection3.value.trim();
@@ -23614,7 +23683,7 @@
                     titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
                     timelineReportFormat: false,
                     timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
-                    unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', dynamicTimeline: [],
+                    unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', dynamicTimeline: [],
                     pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
                     bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
                     bldLedgerType: '', bldFetchStatus: '', bldFetchStatusColor: '#0284c7',
@@ -23660,7 +23729,7 @@
                 timeJiryeong: timeJiryeong.value, timeChuldong: timeChuldong.value,
                 unitSeonchak: unitSeonchak.value, timeSeonchak: timeSeonchak.value,
                 unitMedical: unitMedical.value, timeMedical: timeMedical.value,
-                timeChojin: timeChojin.value, timeWanjin: timeWanjin.value, dynamicTimeline: dyn,
+                timeChojin: timeChojin.value, timeWanjin: timeWanjin.value, wanjinContent: wanjinContentInput ? wanjinContentInput.value : '', dynamicTimeline: dyn,
                 pSection1: pSection1.value, stationName: stationNameInput.value, jinapCnt: jinapCntInput.value,
                 gujoCnt: gujoCntInput.value, gugeupCnt: gugeupCntInput.value, bldInclude: bldIncludeCheck.checked,
                 bldStructure: bldStructureInput.value, bldFloors: bldFloorsInput.value, bldArea: bldAreaInput.value,
@@ -23717,6 +23786,8 @@
             timeMedical.value = d.timeMedical || '';
             timeChojin.value = d.timeChojin || '';
             timeWanjin.value = d.timeWanjin || '';
+            if (wanjinContentInput) wanjinContentInput.value = d.wanjinContent || '';
+            syncWanjinContentRowVisibility();
 
             dynamicTimelineContainer.innerHTML = '';
             if (Array.isArray(d.dynamicTimeline)) {
@@ -23935,7 +24006,7 @@
                         titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
                         timelineReportFormat: false,
                         timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
-                        unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', dynamicTimeline: [],
+                        unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', dynamicTimeline: [],
                         pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
                         bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
                         pSection2: '', pSection3: '', orgPolice: false, orgOffice: false, orgKepco: false, orgGas: false, orgCityDisaster: false,
