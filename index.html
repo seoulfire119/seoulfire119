@@ -21051,8 +21051,14 @@
             const stripAreaNumbersPreserveUnits = (str) => {
                 let s = String(str || '').trim();
                 if (!s) return '';
-                // (계단실), 계단실 제거 (예: 일반음식점(계단실), 일반음식점, 계단실 -> 일반음식점)
-                s = s.replace(/\(\s*계단실\s*\)/g, '').replace(/(?:^|[,·\s\/]+)계단실(?=[,·\s\/)]|$)/g, '');
+                // (계단실), 계단실, 복도 및 기타 제거 (객실은 유지: 예) 객실, 복도 및 기타 / 객실 및 복도 및 기타 / 객실복도 및 기타 -> 객실)
+                s = s
+                    .replace(/\(\s*계단실\s*\)/g, '')
+                    .replace(/(?:^|[,·\s\/+;]+)계단실(?=[,·\s\/+;)]|$)/g, '')
+                    .replace(/객실\s*[,·\/+;\s]*(?:(?:및|외)\s*)?복도\s*(?:및|등|,|·|\/)?\s*기타(?:\s*시설)?(?=[,·\s\/+;)]|$)/g, '객실')
+                    .replace(/\(\s*(?:(?:및|외)\s*)?복도\s*(?:및|등|,|·|\/)?\s*기타(?:\s*시설)?\s*\)/g, '')
+                    .replace(/(?:^|[,·\s\/+;]+)(?:(?:및|외)\s*)?복도\s*(?:및|등|,|·|\/)?\s*기타(?:\s*시설)?(?=[,·\s\/+;)]|$)/g, '')
+                    .replace(/\s*(?:및|외)\s*(?=[,·\/+;)]|$)/g, '');
                 s = s.replace(/\(\s*[0-9]+(?:[.,][0-9]+)?\s*(?:㎡|m2|m²|제곱미터|평)?\s*\)/gi, '');
                 s = s.replace(/(?:^|[\s:=-])[0-9]+(?:[.,][0-9]+)?\s*(?:㎡|m2|m²|제곱미터|평)(?=[\s,/)\]]|$)/gi, '');
                 s = s.replace(/(?:^|[\s:=-])[0-9]+\.[0-9]+(?!\s*(?:가구|세대|호|실|층|종|차|인|명|동))(?=[\s,/)\]]|$)/g, '');
@@ -21065,7 +21071,7 @@
 
             const normalizeGroupName = (raw) => {
                 let s = stripAreaNumbersPreserveUnits(raw);
-                if (!s || s === '-' || /^계단실$/.test(s)) return '';
+                if (!s || s === '-' || /^(?:계단실|복도\s*(?:및|등|,|·|\/)?\s*기타(?:\s*시설)?)$/.test(s)) return '';
                 if (/제?[12]종\s*근린생활시설|근린생활시설/.test(s)) return '근생시설';
                 s = s.replace(/^기타\s*/, '');
                 return s.trim();
@@ -21080,7 +21086,7 @@
                 const subParenM = s.match(/^([가-힣A-Za-z0-9]+)\(([^)]+)\)$/);
                 if (subParenM) {
                     const innerVal = subParenM[2].trim();
-                    if (!/\d+\s*(?:가구|세대)/.test(innerVal)) {
+                    if (!/\d+\s*(?:가구|세대|개?실|호실?|실)/.test(innerVal)) {
                         s = innerVal;
                     }
                 }
@@ -21088,7 +21094,7 @@
                 if (!s || s === groupName) return '';
                 if (/^(?:제?[12]종\s*근린생활시설|근린생활시설|근생시설)$/.test(s)) return '';
                 if (/^[0-9]+(?:[.,][0-9]+)?$/.test(s)) return '';
-                if (/^계단실$/.test(s)) return '';
+                if (/^(?:계단실|복도\s*(?:및|등|,|·|\/)?\s*기타(?:\s*시설)?)$/.test(s)) return '';
                 return s;
             };
 
@@ -21174,7 +21180,8 @@
                 if (subs.length === 0) return g;
                 if (g === '근생시설' && subs.length === 1) return subs[0];
                 if (subs.length === 1 && /\d+\s*(?:가구|세대)/.test(subs[0]) && subs[0].includes('(')) return subs[0];
-                return `${g}(${subs.join(', ')})`;
+                const cleanSubs = subs.map(x => /객실\([^)]+\)/.test(x) ? x.replace(/\(([^)]+)\)/g, ' $1').replace(/\s+/g, ' ').trim() : x);
+                return `${g}(${cleanSubs.join(', ')})`;
             }
 
             const flatParts = [];
@@ -21188,7 +21195,15 @@
                     else pushUnique(g);
                 } else {
                     const countSub = subs.find(x => /\d+\s*(?:가구|세대)/.test(x));
-                    pushUnique(countSub ? (countSub.includes('(') ? countSub : `${g}(${countSub})`) : g);
+                    const roomSub = subs.find(x => /객실/.test(x));
+                    if (countSub) {
+                        pushUnique(countSub.includes('(') ? countSub : `${g}(${countSub})`);
+                    } else if (roomSub) {
+                        const cleanRoom = roomSub.replace(/\(([^)]+)\)/g, ' $1').replace(/\s+/g, ' ').trim();
+                        pushUnique(`${g}(${cleanRoom})`);
+                    } else {
+                        pushUnique(g);
+                    }
                 }
             });
             return flatParts.join(', ');
