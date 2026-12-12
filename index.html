@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>AI 스마트 재난상황관리 시스템</title>
 
+    <!-- 모바일 바탕화면(홈 화면) 바로가기 아이콘 및 파비콘 설정 (GitHub 같은 폴더에 icon.png 업로드) -->
+    <link rel="icon" type="image/png" sizes="192x192" href="./icon.png">
+    <link rel="icon" type="image/png" sizes="512x512" href="./icon.png">
+    <link rel="shortcut icon" type="image/png" href="./icon.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="./icon.png">
+    <link rel="apple-touch-icon" href="./icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="재난상황관리">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#0f172a">
+
     <!-- html2canvas 라이브러리 (그림 파일 고화질 저장용) -->
     <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
@@ -31163,6 +31175,7 @@
             <button id="zoomInBtn" type="button" class="v-btn" title="확대">＋</button>
             <button id="zoomFitBtn" type="button" class="v-btn" title="화면 맞춤">화면 맞춤</button>
             <button id="printBtn" type="button" class="v-btn" title="인쇄">🖨️ 인쇄</button>
+            <button id="downloadBtn" type="button" class="v-btn" title="PDF 다운로드">⬇️ 다운로드</button>
         </div>
     </header>
     <div id="viewerStatus">사용메뉴얼 PDF를 불러오는 중입니다...</div>
@@ -31282,6 +31295,39 @@
                 renderAllPages();
             });
             document.getElementById('printBtn').addEventListener('click', () => window.print());
+            document.getElementById('downloadBtn').addEventListener('click', async () => {
+                const filename = 'AI_스마트_재난상황관리_시스템_사용메뉴얼.pdf';
+                try {
+                    let blob;
+                    if (PDF_BASE64) {
+                        const bin = atob(PDF_BASE64);
+                        const bytes = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                        blob = new Blob([bytes], { type: 'application/pdf' });
+                    } else {
+                        const resp = await fetch(PDF_URL);
+                        if (!resp.ok) throw new Error('파일 다운로드 실패');
+                        blob = await resp.blob();
+                    }
+                    const dlUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = dlUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(dlUrl), 10000);
+                } catch (e) {
+                    if (PDF_URL) {
+                        const a = document.createElement('a');
+                        a.href = PDF_URL;
+                        a.download = filename;
+                        document.body.appendChild(a);
+                        a.click();
+                        a.remove();
+                    }
+                }
+            });
 
             init();
         })();
