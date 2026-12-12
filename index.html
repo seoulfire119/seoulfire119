@@ -109,13 +109,25 @@
         .header-btn:hover {
             background: #334155;
         }
+        #historyModalOpenBtn,
         #resetModalOpenBtn {
-            border: 1.5px solid #ffffff;
+            background: #1e293b;
+            border: 2px solid #ffffff;
             color: #ffffff;
+            font-weight: 800;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(255, 255, 255, 0.18);
+            transition: transform 0.14s ease, background 0.14s ease;
         }
+        #historyModalOpenBtn:hover,
         #resetModalOpenBtn:hover {
             background: #334155;
             border-color: #ffffff;
+            transform: translateY(-1px);
+        }
+        #historyModalOpenBtn:active,
+        #resetModalOpenBtn:active {
+            transform: scale(0.96);
         }
 
         .tab-bar {
