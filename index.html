@@ -191,9 +191,9 @@
         .manual-tab-btn {
             margin-left: auto;
             margin-bottom: 4px;
-            background: #dc2626;
-            color: #ffffff;
-            border: 1.5px solid #fca5a5;
+            background: #facc15;
+            color: #0f172a;
+            border: 1.5px solid #fef08a;
             padding: 5px 12px;
             border-radius: 6px;
             font-size: 12px;
@@ -204,11 +204,11 @@
             gap: 5px;
             white-space: nowrap;
             flex-shrink: 0;
-            box-shadow: 0 1px 4px rgba(220, 38, 38, 0.4);
+            box-shadow: 0 1px 4px rgba(250, 204, 21, 0.4);
             transition: background 0.15s ease, transform 0.14s ease, border-color 0.15s ease;
         }
         .manual-tab-btn:hover {
-            background: #b91c1c;
+            background: #eab308;
             border-color: #ffffff;
             transform: translateY(-1px);
         }
@@ -31040,23 +31040,279 @@
             });
         }
 
-        function openManualPdfInNewWindow() {
-            if (MANUAL_PDF_BASE64 && MANUAL_PDF_BASE64.trim()) {
-                if (!cachedManualPdfBlobUrl) {
-                    const binaryStr = atob(MANUAL_PDF_BASE64.trim());
-                    const bytes = new Uint8Array(binaryStr.length);
-                    for (let i = 0; i < binaryStr.length; i++) {
-                        bytes[i] = binaryStr.charCodeAt(i);
-                    }
-                    const blob = new Blob([bytes], { type: 'application/pdf' });
-                    cachedManualPdfBlobUrl = URL.createObjectURL(blob);
+        function buildManualPdfViewerHtml(pdfSourceUrl, pdfBase64Data) {
+            const safeUrlJson = JSON.stringify(pdfSourceUrl || '');
+            const safeBase64Json = JSON.stringify(pdfBase64Data || '');
+            return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>사용메뉴얼 — AI 스마트 재난상황관리 시스템</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+        background: #334155;
+        color: #f8fafc;
+        font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+    }
+    .viewer-bar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: #0f172a;
+        border-bottom: 1px solid #334155;
+        padding: 10px 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.35);
+    }
+    .viewer-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 800;
+        color: #ffffff;
+    }
+    .viewer-badge {
+        background: #facc15;
+        color: #0f172a;
+        font-size: 11px;
+        font-weight: 900;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+    .viewer-controls {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .v-btn {
+        background: #1e293b;
+        color: #ffffff;
+        border: 1.5px solid #64748b;
+        padding: 5px 10px;
+        border-radius: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: background 0.15s, border-color 0.15s;
+    }
+    .v-btn:hover { background: #334155; border-color: #ffffff; }
+    .zoom-label {
+        min-width: 48px;
+        text-align: center;
+        font-size: 12px;
+        font-weight: 800;
+        color: #e2e8f0;
+    }
+    #viewerStatus {
+        text-align: center;
+        padding: 40px 16px;
+        font-size: 14px;
+        color: #e2e8f0;
+    }
+    #pagesContainer {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 18px;
+        padding: 20px 12px 48px 12px;
+    }
+    .pdf-page-wrap {
+        background: #ffffff;
+        box-shadow: 0 6px 24px rgba(0,0,0,0.45);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+    }
+    .pdf-page-wrap canvas {
+        display: block;
+    }
+    .pdf-page-num {
+        text-align: center;
+        font-size: 11px;
+        font-weight: 700;
+        color: #cbd5e1;
+        margin-top: 6px;
+    }
+    @media print {
+        body { background: #ffffff; }
+        .viewer-bar, .pdf-page-num { display: none !important; }
+        #pagesContainer { padding: 0; gap: 0; }
+        .pdf-page-wrap { box-shadow: none; border-radius: 0; page-break-after: always; }
+    }
+</style>
+</head>
+<body>
+    <header class="viewer-bar">
+        <div class="viewer-title">
+            <span>📖 AI 스마트 재난상황관리 시스템 사용메뉴얼</span>
+            <span id="pageCountBadge" class="viewer-badge">불러오는 중...</span>
+        </div>
+        <div class="viewer-controls">
+            <button id="zoomOutBtn" type="button" class="v-btn" title="축소">－</button>
+            <span id="zoomLabel" class="zoom-label">100%</span>
+            <button id="zoomInBtn" type="button" class="v-btn" title="확대">＋</button>
+            <button id="zoomFitBtn" type="button" class="v-btn" title="화면 맞춤">화면 맞춤</button>
+            <button id="printBtn" type="button" class="v-btn" title="인쇄">🖨️ 인쇄</button>
+        </div>
+    </header>
+    <div id="viewerStatus">사용메뉴얼 PDF를 불러오는 중입니다...</div>
+    <main id="pagesContainer"></main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script>
+    <script>
+        (function() {
+            const PDF_URL = ${safeUrlJson};
+            const PDF_BASE64 = ${safeBase64Json};
+            const statusEl = document.getElementById('viewerStatus');
+            const badgeEl = document.getElementById('pageCountBadge');
+            const container = document.getElementById('pagesContainer');
+            const zoomLabel = document.getElementById('zoomLabel');
+
+            let pdfDoc = null;
+            let currentScale = 1.25;
+            let renderToken = 0;
+
+            function updateZoomLabel() {
+                zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+            }
+
+            async function computeFitScale() {
+                if (!pdfDoc) return 1.25;
+                const firstPage = await pdfDoc.getPage(1);
+                const vp = firstPage.getViewport({ scale: 1 });
+                const maxW = Math.min(window.innerWidth - 40, 1080);
+                return Math.max(0.6, Math.min(2.2, maxW / vp.width));
+            }
+
+            async function renderAllPages() {
+                if (!pdfDoc) return;
+                const myToken = ++renderToken;
+                container.innerHTML = '';
+                updateZoomLabel();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
+                    if (myToken !== renderToken) return;
+                    const page = await pdfDoc.getPage(pageNum);
+                    if (myToken !== renderToken) return;
+
+                    const viewport = page.getViewport({ scale: currentScale });
+                    const outer = document.createElement('div');
+                    const wrap = document.createElement('div');
+                    wrap.className = 'pdf-page-wrap';
+
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = Math.floor(viewport.width * dpr);
+                    canvas.height = Math.floor(viewport.height * dpr);
+                    canvas.style.width = Math.floor(viewport.width) + 'px';
+                    canvas.style.height = Math.floor(viewport.height) + 'px';
+
+                    wrap.appendChild(canvas);
+                    outer.appendChild(wrap);
+
+                    const numLabel = document.createElement('div');
+                    numLabel.className = 'pdf-page-num';
+                    numLabel.textContent = pageNum + ' / ' + pdfDoc.numPages;
+                    outer.appendChild(numLabel);
+                    container.appendChild(outer);
+
+                    await page.render({
+                        canvasContext: ctx,
+                        viewport: viewport,
+                        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null
+                    }).promise;
                 }
-                window.open(cachedManualPdfBlobUrl, '_blank');
+            }
+
+            async function init() {
+                try {
+                    if (typeof pdfjsLib === 'undefined') {
+                        throw new Error('PDF 뷰어 라이브러리를 불러오지 못했습니다.');
+                    }
+                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+                    const docParams = {
+                        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/cmaps/',
+                        cMapPacked: true,
+                        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/standard_fonts/'
+                    };
+
+                    if (PDF_BASE64) {
+                        const bin = atob(PDF_BASE64);
+                        const bytes = new Uint8Array(bin.length);
+                        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                        docParams.data = bytes;
+                    } else {
+                        docParams.url = PDF_URL;
+                    }
+
+                    pdfDoc = await pdfjsLib.getDocument(docParams).promise;
+                    badgeEl.textContent = '총 ' + pdfDoc.numPages + '페이지';
+                    statusEl.style.display = 'none';
+                    currentScale = await computeFitScale();
+                    await renderAllPages();
+                } catch (err) {
+                    badgeEl.textContent = '오류';
+                    statusEl.innerHTML = '사용메뉴얼 PDF를 화면에 표시하지 못했습니다.<br><small style="color:#94a3b8;">' +
+                        (err && err.message ? err.message : '') + '</small>';
+                }
+            }
+
+            document.getElementById('zoomInBtn').addEventListener('click', () => {
+                currentScale = Math.min(3.0, +(currentScale + 0.2).toFixed(2));
+                renderAllPages();
+            });
+            document.getElementById('zoomOutBtn').addEventListener('click', () => {
+                currentScale = Math.max(0.5, +(currentScale - 0.2).toFixed(2));
+                renderAllPages();
+            });
+            document.getElementById('zoomFitBtn').addEventListener('click', async () => {
+                currentScale = await computeFitScale();
+                renderAllPages();
+            });
+            document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+            init();
+        })();
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function openManualPdfInNewWindow() {
+            const base64 = (MANUAL_PDF_BASE64 || '').trim();
+            const rawUrl = (MANUAL_PDF_URL || '').trim();
+            if (!base64 && !rawUrl) return;
+
+            let resolvedUrl = rawUrl;
+            if (!base64 && rawUrl) {
+                try {
+                    resolvedUrl = new URL(rawUrl, window.location.href).href;
+                } catch (e) {
+                    resolvedUrl = rawUrl;
+                }
+            }
+
+            const win = window.open('', '_blank');
+            if (!win) {
+                alert('팝업이 차단되어 있습니다. 브라우저 팝업 허용 후 다시 시도해 주세요.');
                 return;
             }
-            if (MANUAL_PDF_URL && MANUAL_PDF_URL.trim()) {
-                window.open(MANUAL_PDF_URL.trim(), '_blank', 'noopener,noreferrer');
-            }
+            const viewerHtml = buildManualPdfViewerHtml(resolvedUrl, base64);
+            win.document.open();
+            win.document.write(viewerHtml);
+            win.document.close();
         }
 
         if (manualPdfBtn) {
