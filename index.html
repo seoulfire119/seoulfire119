@@ -188,6 +188,33 @@
         .add-tab-btn:hover {
             background: #475569;
         }
+        .manual-tab-btn {
+            margin-left: auto;
+            margin-bottom: 4px;
+            background: #dc2626;
+            color: #ffffff;
+            border: 1.5px solid #fca5a5;
+            padding: 5px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 800;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            box-shadow: 0 1px 4px rgba(220, 38, 38, 0.4);
+            transition: background 0.15s ease, transform 0.14s ease, border-color 0.15s ease;
+        }
+        .manual-tab-btn:hover {
+            background: #b91c1c;
+            border-color: #ffffff;
+            transform: translateY(-1px);
+        }
+        .manual-tab-btn:active {
+            transform: scale(0.96);
+        }
 
         main.workspace {
             flex: 1;
@@ -2412,6 +2439,7 @@
         <div class="tab-bar">
             <div id="tabList" style="display: flex; gap: 4px;"></div>
             <button id="addTabBtn" type="button" class="add-tab-btn">+ 탭 추가</button>
+            <button id="manualPdfBtn" type="button" class="manual-tab-btn" title="사용메뉴얼 PDF 새 창으로 열기">📖 사용메뉴얼</button>
         </div>
 
         <main class="workspace">
@@ -10845,6 +10873,12 @@
 
         const tabList = document.getElementById('tabList');
         const addTabBtn = document.getElementById('addTabBtn');
+        const manualPdfBtn = document.getElementById('manualPdfBtn');
+
+        // 사용메뉴얼 PDF 설정 (GitHub Pages 같은 저장소 폴더에 manual.pdf 업로드 시 자동 연결 / 파일명 변경 시 아래 경로만 수정)
+        const MANUAL_PDF_URL = './manual.pdf';
+        const MANUAL_PDF_BASE64 = '';
+        let cachedManualPdfBlobUrl = null;
 
         // 체크리스트 모달 요소 캐싱
         const checklistModal = document.getElementById('checklistModal');
@@ -31004,6 +31038,29 @@
                 resetWorkspaceScrollToTop();
                 requestAnimationFrame(resetWorkspaceScrollToTop);
             });
+        }
+
+        function openManualPdfInNewWindow() {
+            if (MANUAL_PDF_BASE64 && MANUAL_PDF_BASE64.trim()) {
+                if (!cachedManualPdfBlobUrl) {
+                    const binaryStr = atob(MANUAL_PDF_BASE64.trim());
+                    const bytes = new Uint8Array(binaryStr.length);
+                    for (let i = 0; i < binaryStr.length; i++) {
+                        bytes[i] = binaryStr.charCodeAt(i);
+                    }
+                    const blob = new Blob([bytes], { type: 'application/pdf' });
+                    cachedManualPdfBlobUrl = URL.createObjectURL(blob);
+                }
+                window.open(cachedManualPdfBlobUrl, '_blank');
+                return;
+            }
+            if (MANUAL_PDF_URL && MANUAL_PDF_URL.trim()) {
+                window.open(MANUAL_PDF_URL.trim(), '_blank', 'noopener,noreferrer');
+            }
+        }
+
+        if (manualPdfBtn) {
+            manualPdfBtn.addEventListener('click', openManualPdfInNewWindow);
         }
 
         const resetModalOpenBtn = document.getElementById('resetModalOpenBtn');
