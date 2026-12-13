@@ -141,6 +141,43 @@
         #resetModalOpenBtn:active {
             transform: scale(0.96);
         }
+        @media (max-width: 768px) {
+            header.app-header {
+                padding: 8px 10px;
+                gap: 8px;
+            }
+            .brand {
+                gap: 6px;
+                min-width: 0;
+                flex: 1;
+            }
+            .badge {
+                font-size: 10px;
+                padding: 2px 6px;
+                flex-shrink: 0;
+            }
+            .brand-title {
+                font-size: 15px;
+                line-height: 1.25;
+                word-break: keep-all;
+            }
+            .hdr-btns {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            #historyModalOpenBtn,
+            #resetModalOpenBtn {
+                padding: 4px 9px;
+                font-size: 11px;
+                border-width: 1.5px;
+                border-radius: 6px;
+                justify-content: center;
+                line-height: 1.2;
+                box-shadow: 0 1px 4px rgba(255, 255, 255, 0.16);
+            }
+        }
 
         .tab-bar {
             background: #1e293b;
@@ -24446,8 +24483,72 @@
             }, 2200);
         }
 
-        function openModal(m) { if (m) m.classList.remove('hidden'); }
-        function closeModal(m) { if (m) m.classList.add('hidden'); }
+        const modalHistoryStack = [];
+        let ignorePopStateCount = 0;
+
+        function openModal(m) {
+            if (!m) return;
+            const alreadyOpen = !m.classList.contains('hidden');
+            m.classList.remove('hidden');
+            if (!alreadyOpen && m.id) {
+                const idx = modalHistoryStack.indexOf(m.id);
+                if (idx !== -1) modalHistoryStack.splice(idx, 1);
+                modalHistoryStack.push(m.id);
+                try {
+                    history.pushState({ reportModal: m.id, depth: modalHistoryStack.length }, '', window.location.href);
+                } catch (e) {}
+            }
+        }
+
+        function closeModal(m, fromPopState = false) {
+            if (!m) return;
+            const wasOpen = !m.classList.contains('hidden');
+            m.classList.add('hidden');
+            if (m.id) {
+                const idx = modalHistoryStack.lastIndexOf(m.id);
+                if (idx !== -1) modalHistoryStack.splice(idx, 1);
+            }
+            if (wasOpen && !fromPopState) {
+                try {
+                    if (history.state && history.state.reportModal === m.id) {
+                        ignorePopStateCount++;
+                        history.back();
+                    }
+                } catch (e) {
+                    ignorePopStateCount = Math.max(0, ignorePopStateCount - 1);
+                }
+            }
+        }
+
+        // 모바일(안드로이드/아이폰) 뒤로가기 버튼·제스처 시 페이지 이탈 대신 최상단 열려있는 창 닫기
+        window.addEventListener('popstate', () => {
+            if (ignorePopStateCount > 0) {
+                ignorePopStateCount--;
+                return;
+            }
+            if (modalHistoryStack.length > 0) {
+                const topId = modalHistoryStack[modalHistoryStack.length - 1];
+                const topEl = document.getElementById(topId);
+                if (topEl && !topEl.classList.contains('hidden')) {
+                    closeModal(topEl, true);
+                    return;
+                } else {
+                    modalHistoryStack.pop();
+                }
+            }
+            const fallbackOrder = [
+                'deleteTabModal', 'resetModal', 'facilityModal', 'hazmatModal',
+                'historyModal', 'memoHistoryModal', 'floorStatusModal',
+                'casualtyStatusModal', 'checklistModal', 'specialVehicleModal'
+            ];
+            for (const id of fallbackOrder) {
+                const el = document.getElementById(id);
+                if (el && !el.classList.contains('hidden')) {
+                    closeModal(el, true);
+                    break;
+                }
+            }
+        });
 
         function cleanSpaces(t) { return t ? t.replace(/[ \t]+/g, ' ') : ''; }
 
@@ -31059,7 +31160,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
 <title>사용메뉴얼 — AI 스마트 재난상황관리 시스템</title>
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31134,9 +31235,16 @@
     #pagesContainer {
         display: flex;
         flex-direction: column;
-        align-items: center;
+        align-items: flex-start;
         gap: 18px;
-        padding: 20px 12px 48px 12px;
+        padding: 16px 8px 48px 8px;
+        width: 100%;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+    .pdf-page-outer {
+        margin: 0 auto;
+        max-width: none;
     }
     .pdf-page-wrap {
         background: #ffffff;
@@ -31154,6 +31262,32 @@
         font-weight: 700;
         color: #cbd5e1;
         margin-top: 6px;
+    }
+    @media (max-width: 640px) {
+        .viewer-bar {
+            padding: 8px 10px;
+            gap: 8px;
+        }
+        .viewer-title {
+            font-size: 13px;
+            gap: 6px;
+        }
+        .viewer-controls {
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .v-btn {
+            padding: 4px 8px;
+            font-size: 11.5px;
+        }
+        .zoom-label {
+            min-width: 40px;
+            font-size: 11.5px;
+        }
+        #pagesContainer {
+            padding: 12px 6px 40px 6px;
+            gap: 14px;
+        }
     }
     @media print {
         body { background: #ffffff; }
@@ -31193,6 +31327,7 @@
 
             let pdfDoc = null;
             let currentScale = 1.25;
+            let isFitMode = true;
             let renderToken = 0;
 
             function updateZoomLabel() {
@@ -31203,8 +31338,10 @@
                 if (!pdfDoc) return 1.25;
                 const firstPage = await pdfDoc.getPage(1);
                 const vp = firstPage.getViewport({ scale: 1 });
-                const maxW = Math.min(window.innerWidth - 40, 1080);
-                return Math.max(0.6, Math.min(2.2, maxW / vp.width));
+                const vw = document.documentElement.clientWidth || window.innerWidth;
+                const sidePad = vw <= 640 ? 14 : 40;
+                const maxW = Math.min(Math.max(200, vw - sidePad), 1080);
+                return Math.max(0.15, Math.min(2.2, maxW / vp.width));
             }
 
             async function renderAllPages() {
@@ -31212,7 +31349,7 @@
                 const myToken = ++renderToken;
                 container.innerHTML = '';
                 updateZoomLabel();
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), 2.5);
 
                 for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
                     if (myToken !== renderToken) return;
@@ -31221,6 +31358,7 @@
 
                     const viewport = page.getViewport({ scale: currentScale });
                     const outer = document.createElement('div');
+                    outer.className = 'pdf-page-outer';
                     const wrap = document.createElement('div');
                     wrap.className = 'pdf-page-wrap';
 
@@ -31283,16 +31421,33 @@
             }
 
             document.getElementById('zoomInBtn').addEventListener('click', () => {
-                currentScale = Math.min(3.0, +(currentScale + 0.2).toFixed(2));
+                isFitMode = false;
+                const step = currentScale < 0.8 ? 0.1 : 0.2;
+                currentScale = Math.min(3.0, +(currentScale + step).toFixed(2));
                 renderAllPages();
             });
             document.getElementById('zoomOutBtn').addEventListener('click', () => {
-                currentScale = Math.max(0.5, +(currentScale - 0.2).toFixed(2));
+                isFitMode = false;
+                const step = currentScale <= 0.8 ? 0.1 : 0.2;
+                currentScale = Math.max(0.15, +(currentScale - step).toFixed(2));
                 renderAllPages();
             });
             document.getElementById('zoomFitBtn').addEventListener('click', async () => {
+                isFitMode = true;
                 currentScale = await computeFitScale();
                 renderAllPages();
+            });
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                if (!isFitMode || !pdfDoc) return;
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(async () => {
+                    const nextScale = await computeFitScale();
+                    if (Math.abs(nextScale - currentScale) > 0.02) {
+                        currentScale = nextScale;
+                        renderAllPages();
+                    }
+                }, 180);
             });
             document.getElementById('printBtn').addEventListener('click', () => window.print());
             document.getElementById('downloadBtn').addEventListener('click', async () => {
@@ -31352,7 +31507,7 @@
 
             const win = window.open('', '_blank');
             if (!win) {
-                alert('팝업이 차단되어 있습니다. 브라우저 팝업 허용 후 다시 시도해 주세요.');
+                showToast('팝업이 차단되어 있습니다. 브라우저 팝업 허용 후 다시 시도해 주세요.');
                 return;
             }
             const viewerHtml = buildManualPdfViewerHtml(resolvedUrl, base64);
@@ -31647,8 +31802,12 @@
         window.addEventListener('focus', () => {
             checkAndHandleShiftRollover();
         });
-        window.addEventListener('pageshow', () => {
+        window.addEventListener('pageshow', (e) => {
             checkAndHandleShiftRollover();
+            if (e && e.persisted) {
+                modalHistoryStack.length = 0;
+                ignorePopStateCount = 0;
+            }
         });
 
                 // PC 키보드 단축키 처리 (Enter: 삭제/초기화 실행, ESC: 취소)
