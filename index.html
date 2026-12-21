@@ -2641,8 +2641,8 @@
                         <input type="text" id="timeMedical" maxlength="4" placeholder="1231" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; text-align: center; padding: 5px 2px;" autocomplete="off">
                     </div>
 
-                    <!-- 4) 초진 / 완진 (2열 균등 배치) -->
-                    <div class="grid-2">
+                    <!-- 4) 초진 / 완진 (화재 재난 시 2열 균등 배치) -->
+                    <div id="fireChojinWanjinRow" class="grid-2">
                         <div style="display: flex; align-items: center; gap: 4px; min-width: 0;">
                             <span style="font-size: 11px; font-weight: 800; width: 28px; text-align: center; flex-shrink: 0; color: #1e293b; letter-spacing: -0.04em;">초진</span>
                             <input type="text" id="timeChojin" maxlength="4" placeholder="1049" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; text-align: center;" autocomplete="off">
@@ -2653,10 +2653,22 @@
                         </div>
                     </div>
 
-                    <!-- 완진 내용 (완진 시간 입력 시 자동 표시) -->
+                    <!-- 완진 내용 (화재 재난에서 완진 시간 입력 시 자동 표시) -->
                     <div id="wanjinContentRow" style="display: none; align-items: center; gap: 4px; margin-top: 2px;">
                         <span style="font-size: 10px; font-weight: 800; width: 36px; text-align: center; flex-shrink: 0; color: #b91c1c; line-height: 1.15; letter-spacing: -0.05em;">완진<br>내용</span>
                         <input type="text" id="wanjinContentInput" placeholder="예: 2층 주방 일부소실" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; border-color: #fca5a5; background: #fffafb;" autocomplete="off">
+                    </div>
+
+                    <!-- 4-2) 상황종료 (구조·구급·기타 재난 시 초진/완진 대신 표시) -->
+                    <div id="situationEndTimeRow" style="display: none; align-items: center; gap: 4px;">
+                        <span style="font-size: 10.5px; font-weight: 800; width: 44px; text-align: center; flex-shrink: 0; color: #1e293b; letter-spacing: -0.05em;">상황종료</span>
+                        <input type="text" id="timeSituationEnd" maxlength="4" placeholder="1204" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; text-align: center;" autocomplete="off">
+                    </div>
+
+                    <!-- 상황종료 내용 (상황종료 시간 입력 시 자동 표시) -->
+                    <div id="situationEndContentRow" style="display: none; align-items: center; gap: 4px; margin-top: 2px;">
+                        <span style="font-size: 10px; font-weight: 800; width: 44px; text-align: center; flex-shrink: 0; color: #b91c1c; line-height: 1.15; letter-spacing: -0.05em;">상황종료<br>내용</span>
+                        <input type="text" id="situationEndContentInput" placeholder="예: 경찰 인계 후 전차량 비철" style="flex: 1; min-width: 0; height: 30px; font-size: 12px; font-weight: 700; border-color: #fca5a5; background: #fffafb;" autocomplete="off">
                     </div>
 
                     <!-- 동적 타임라인 컨테이너 -->
@@ -10882,15 +10894,37 @@
         const timeSeonchak = document.getElementById('timeSeonchak');
         const unitMedical = document.getElementById('unitMedical');
         const timeMedical = document.getElementById('timeMedical');
+        const fireChojinWanjinRow = document.getElementById('fireChojinWanjinRow');
         const timeChojin = document.getElementById('timeChojin');
         const timeWanjin = document.getElementById('timeWanjin');
         const wanjinContentRow = document.getElementById('wanjinContentRow');
         const wanjinContentInput = document.getElementById('wanjinContentInput');
+        const situationEndTimeRow = document.getElementById('situationEndTimeRow');
+        const timeSituationEnd = document.getElementById('timeSituationEnd');
+        const situationEndContentRow = document.getElementById('situationEndContentRow');
+        const situationEndContentInput = document.getElementById('situationEndContentInput');
+
+        function isNonFireDisasterType() {
+            const t = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
+            return ['구조', '구급', '기타'].includes(t);
+        }
 
         function syncWanjinContentRowVisibility() {
-            if (!wanjinContentRow || !timeWanjin) return;
-            const hasWanjin = Boolean(timeWanjin.value.trim() || (wanjinContentInput && wanjinContentInput.value.trim()));
-            wanjinContentRow.style.display = hasWanjin ? 'flex' : 'none';
+            const nonFire = isNonFireDisasterType();
+            if (fireChojinWanjinRow) {
+                fireChojinWanjinRow.style.display = nonFire ? 'none' : 'grid';
+            }
+            if (situationEndTimeRow) {
+                situationEndTimeRow.style.display = nonFire ? 'flex' : 'none';
+            }
+            if (wanjinContentRow && timeWanjin) {
+                const hasWanjin = !nonFire && Boolean(timeWanjin.value.trim() || (wanjinContentInput && wanjinContentInput.value.trim()));
+                wanjinContentRow.style.display = hasWanjin ? 'flex' : 'none';
+            }
+            if (situationEndContentRow && timeSituationEnd) {
+                const hasEnd = nonFire && Boolean(timeSituationEnd.value.trim() || (situationEndContentInput && situationEndContentInput.value.trim()));
+                situationEndContentRow.style.display = hasEnd ? 'flex' : 'none';
+            }
         }
         const addTimelineBtn = document.getElementById('addTimelineBtn');
         const dynamicTimelineContainer = document.getElementById('dynamicTimelineContainer');
@@ -24932,6 +24966,16 @@
                 }
             }
 
+            // 2-2. 상황종료 / 현장활동종료 시각 추출
+            const endM = fullText.match(/(?:(?:상황\s*종료|현장\s*활동\s*종료|활동\s*종료)\s*[-–—:\s]*(\d{3,4}|\d{1,2}:\d{2})|(\d{3,4}|\d{1,2}:\d{2})\s*[-–—:\s]*(?:상황\s*종료|현장\s*활동\s*종료|활동\s*종료))/i);
+            if (endM && timeSituationEnd) {
+                const rawEnd = (endM[1] || endM[2]).replace(':', '');
+                if (isValidHHMM(rawEnd)) {
+                    timeSituationEnd.value = rawEnd.padStart(4, '0');
+                    syncWanjinContentRowVisibility();
+                }
+            }
+
             // 3. 임시의료소 (단위대 및 시각 추출)
             const medM = fullText.match(/(?:임시\s*(?:응급)?\s*의료소\s*[-–—:\s]*([^\s,\/\[\]]+)?\s*(\d{3,4}|\d{1,2}:\d{2})?|(\d{3,4}|\d{1,2}:\d{2})\s*[-–—:\s]*([^\s,\/\[\]]+)?\s*임시\s*(?:응급)?\s*의료소)/i);
             if (medM) {
@@ -25328,6 +25372,7 @@
                 if (titleTypeSelect.value === '구조') {
                     isRescueDisaster = true;
                 }
+                syncWanjinContentRowVisibility();
             } catch (e1) { console.warn('재난종별 파싱 예외:', e1); }
 
             // 2. 법정동주소 & 도로명주소 추출
@@ -25498,6 +25543,8 @@
             timeChojin.value = '';
             timeWanjin.value = '';
             if (wanjinContentInput) wanjinContentInput.value = '';
+            if (timeSituationEnd) timeSituationEnd.value = '';
+            if (situationEndContentInput) situationEndContentInput.value = '';
             syncWanjinContentRowVisibility();
 
             // 5. 관할서 추출
@@ -27497,6 +27544,24 @@
                 });
             });
         }
+        if (timeSituationEnd) {
+            timeSituationEnd.addEventListener('input', () => {
+                syncWanjinContentRowVisibility();
+                triggerUpdateDebounced();
+            });
+        }
+        if (situationEndContentInput) {
+            situationEndContentInput.addEventListener('input', () => {
+                syncWanjinContentRowVisibility();
+                triggerUpdateDebounced();
+            });
+            situationEndContentInput.addEventListener('blur', () => {
+                scheduleAfterImeCommit(() => {
+                    if (document.activeElement === situationEndContentInput) return;
+                    flushReportUpdate();
+                });
+            });
+        }
 
         bldStructureDropdown.addEventListener('change', () => {
             if (bldStructureDropdown.value) {
@@ -27957,7 +28022,7 @@
                 }
             });
         }
-        [timeJiryeong, timeChuldong, timeSeonchak, timeMedical, timeChojin, timeWanjin].forEach(bindTimelineFourDigitLimit);
+        [timeJiryeong, timeChuldong, timeSeonchak, timeMedical, timeChojin, timeWanjin, timeSituationEnd].forEach(bindTimelineFourDigitLimit);
 
         let dynCount = 0;
         function addDynamicTimelineRow(label = '', time = '') {
@@ -28042,10 +28107,14 @@
                 { label: '신고접수', raw: timeJiryeong.value },
                 { label: '출동', raw: timeChuldong.value },
                 { label: `선착${uSeonchak}`, raw: timeSeonchak.value },
-                { label: `임시의료소${uMedical}`, raw: timeMedical.value },
-                { label: '초진', raw: timeChojin.value },
-                { label: '완진', raw: timeWanjin.value }
+                { label: `임시의료소${uMedical}`, raw: timeMedical.value }
             ];
+            if (isNonFireDisasterType()) {
+                items.push({ label: '상황종료', raw: timeSituationEnd ? timeSituationEnd.value : '' });
+            } else {
+                items.push({ label: '초진', raw: timeChojin.value });
+                items.push({ label: '완진', raw: timeWanjin.value });
+            }
 
             document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
                 const l = row.querySelector('.dyn-label').value.trim();
@@ -28189,11 +28258,20 @@
             }
 
             let sec2 = formatSec2(getCleanSec2(pSection2.value));
-            const wanjinContentVal = (typeof wanjinContentInput !== 'undefined' && wanjinContentInput) ? wanjinContentInput.value.trim() : '';
-            if (wanjinContentVal) {
-                const wanjinTimeStr = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
-                const wanjinLineStr = wanjinTimeStr ? ` ※완진(${wanjinTimeStr}) - ${wanjinContentVal}` : ` ※완진 - ${wanjinContentVal}`;
-                sec2 = sec2 ? `${sec2}\n${wanjinLineStr}` : wanjinLineStr;
+            if (isNonFireDisasterType()) {
+                const endContentVal = (typeof situationEndContentInput !== 'undefined' && situationEndContentInput) ? situationEndContentInput.value.trim() : '';
+                if (endContentVal) {
+                    const endTimeStr = (timeSituationEnd ? (formatTime(timeSituationEnd.value.trim()) || timeSituationEnd.value.trim()) : '') || '';
+                    const endLineStr = endTimeStr ? ` ※상황종료(${endTimeStr}) - ${endContentVal}` : ` ※상황종료 - ${endContentVal}`;
+                    sec2 = sec2 ? `${sec2}\n${endLineStr}` : endLineStr;
+                }
+            } else {
+                const wanjinContentVal = (typeof wanjinContentInput !== 'undefined' && wanjinContentInput) ? wanjinContentInput.value.trim() : '';
+                if (wanjinContentVal) {
+                    const wanjinTimeStr = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
+                    const wanjinLineStr = wanjinTimeStr ? ` ※완진(${wanjinTimeStr}) - ${wanjinContentVal}` : ` ※완진 - ${wanjinContentVal}`;
+                    sec2 = sec2 ? `${sec2}\n${wanjinLineStr}` : wanjinLineStr;
+                }
             }
             
             let sec3 = '';
@@ -28506,7 +28584,7 @@
             const tChojin = formatTime(timeChojin ? timeChojin.value : '');
             const tWanjin = formatTime(timeWanjin ? timeWanjin.value : '');
 
-            let tSituationEnd = '';
+            let tSituationEnd = formatTime(timeSituationEnd ? timeSituationEnd.value : '');
             document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
                 const l = (row.querySelector('.dyn-label')?.value || '').trim();
                 const tRaw = (row.querySelector('.dyn-time')?.value || '').trim();
@@ -28574,8 +28652,12 @@
             if (tJiryeong) timelineRaw.push({ text: `접수(${tJiryeong})`, kind: 'normal', mins: parseMins(tJiryeong), order: tlOrder++ });
             if (tChuldong) timelineRaw.push({ text: `출동(${tChuldong})`, kind: 'normal', mins: parseMins(tChuldong), order: tlOrder++ });
             if (tSeonchak) timelineRaw.push({ text: cleanSeonchak ? `도착(${tSeonchak}/${cleanSeonchak})` : `도착(${tSeonchak})`, kind: 'normal', mins: parseMins(tSeonchak), order: tlOrder++ });
-            if (tChojin) timelineRaw.push({ text: `초진(${tChojin})`, kind: 'blue', mins: parseMins(tChojin), order: tlOrder++ });
-            if (tWanjin) timelineRaw.push({ text: `완진(${tWanjin})`, kind: 'red', mins: parseMins(tWanjin), order: tlOrder++ });
+            if (isNonFireDisasterType()) {
+                if (tSituationEnd) timelineRaw.push({ text: `상황종료(${tSituationEnd})`, kind: 'red', mins: parseMins(tSituationEnd), order: tlOrder++ });
+            } else {
+                if (tChojin) timelineRaw.push({ text: `초진(${tChojin})`, kind: 'blue', mins: parseMins(tChojin), order: tlOrder++ });
+                if (tWanjin) timelineRaw.push({ text: `완진(${tWanjin})`, kind: 'red', mins: parseMins(tWanjin), order: tlOrder++ });
+            }
 
             let maxResponseStage = 0;
             document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
@@ -30702,7 +30784,7 @@
             const meaningfulKeys = [
                 'titleLoc', 'eventAddr', 'safetyMapRaw', 'pSection1', 'pSection2', 'pSection3', 'pMemo',
                 'timeJiryeong', 'timeChuldong', 'unitSeonchak', 'timeSeonchak',
-                'unitMedical', 'timeMedical', 'timeChojin', 'timeWanjin', 'stationName'
+                'unitMedical', 'timeMedical', 'timeChojin', 'timeWanjin', 'timeSituationEnd', 'stationName'
             ];
             return meaningfulKeys.some(k => typeof d[k] === 'string' && d[k].trim().length > 0);
         }
@@ -30860,7 +30942,7 @@
                     titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
                     timelineReportFormat: false,
                     timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
-                    unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', dynamicTimeline: [],
+                    unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', timeSituationEnd: '', situationEndContent: '', dynamicTimeline: [],
                     pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
                     bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
                     bldLedgerType: '', bldFetchStatus: '', bldFetchStatusColor: '#0284c7',
@@ -30906,7 +30988,7 @@
                 timeJiryeong: timeJiryeong.value, timeChuldong: timeChuldong.value,
                 unitSeonchak: unitSeonchak.value, timeSeonchak: timeSeonchak.value,
                 unitMedical: unitMedical.value, timeMedical: timeMedical.value,
-                timeChojin: timeChojin.value, timeWanjin: timeWanjin.value, wanjinContent: wanjinContentInput ? wanjinContentInput.value : '', dynamicTimeline: dyn,
+                timeChojin: timeChojin.value, timeWanjin: timeWanjin.value, wanjinContent: wanjinContentInput ? wanjinContentInput.value : '', timeSituationEnd: timeSituationEnd ? timeSituationEnd.value : '', situationEndContent: situationEndContentInput ? situationEndContentInput.value : '', dynamicTimeline: dyn,
                 pSection1: pSection1.value, stationName: stationNameInput.value, jinapCnt: jinapCntInput.value,
                 gujoCnt: gujoCntInput.value, gugeupCnt: gugeupCntInput.value, bldInclude: bldIncludeCheck.checked,
                 bldStructure: bldStructureInput.value, bldFloors: bldFloorsInput.value, bldArea: bldAreaInput.value,
@@ -30964,6 +31046,8 @@
             timeChojin.value = d.timeChojin || '';
             timeWanjin.value = d.timeWanjin || '';
             if (wanjinContentInput) wanjinContentInput.value = d.wanjinContent || '';
+            if (timeSituationEnd) timeSituationEnd.value = d.timeSituationEnd || '';
+            if (situationEndContentInput) situationEndContentInput.value = d.situationEndContent || '';
             syncWanjinContentRowVisibility();
 
             dynamicTimelineContainer.innerHTML = '';
@@ -31167,11 +31251,16 @@
 <title>사용메뉴얼 — AI 스마트 재난상황관리 시스템</title>
 <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+        width: 100%;
+        max-width: 100%;
         background: #334155;
         color: #f8fafc;
         font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
         min-height: 100vh;
+        overflow-x: hidden;
+    }
+    body {
         display: flex;
         flex-direction: column;
     }
@@ -31181,21 +31270,22 @@
         z-index: 100;
         background: #0f172a;
         border-bottom: 1px solid #334155;
-        padding: 10px 16px;
+        padding: 8px 12px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
+        gap: 8px;
         flex-wrap: wrap;
         box-shadow: 0 2px 8px rgba(0,0,0,0.35);
     }
     .viewer-title {
         display: flex;
         align-items: center;
-        gap: 10px;
-        font-size: 14px;
+        gap: 8px;
+        font-size: 13.5px;
         font-weight: 800;
         color: #ffffff;
+        min-width: 0;
     }
     .viewer-badge {
         background: #facc15;
@@ -31204,26 +31294,30 @@
         font-weight: 900;
         padding: 2px 8px;
         border-radius: 999px;
+        white-space: nowrap;
+        flex-shrink: 0;
     }
     .viewer-controls {
         display: flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
+        flex-wrap: wrap;
     }
     .v-btn {
         background: #1e293b;
         color: #ffffff;
         border: 1.5px solid #64748b;
-        padding: 5px 10px;
+        padding: 5px 9px;
         border-radius: 6px;
         font-size: 12px;
         font-weight: 700;
         cursor: pointer;
+        white-space: nowrap;
         transition: background 0.15s, border-color 0.15s;
     }
     .v-btn:hover { background: #334155; border-color: #ffffff; }
     .zoom-label {
-        min-width: 48px;
+        min-width: 44px;
         text-align: center;
         font-size: 12px;
         font-weight: 800;
@@ -31236,21 +31330,31 @@
         color: #e2e8f0;
     }
     #pagesContainer {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 18px;
-        padding: 20px 12px 48px 12px;
+        width: 100%;
+        flex: 1;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        padding: 14px 10px 44px 10px;
+    }
+    .pdf-page-outer {
+        width: fit-content;
+        margin: 0 auto 16px auto;
+    }
+    .pdf-page-outer.fit-mode {
+        max-width: 100%;
     }
     .pdf-page-wrap {
         background: #ffffff;
         box-shadow: 0 6px 24px rgba(0,0,0,0.45);
         border-radius: 4px;
         overflow: hidden;
-        position: relative;
     }
     .pdf-page-wrap canvas {
         display: block;
+    }
+    .pdf-page-outer.fit-mode .pdf-page-wrap canvas {
+        max-width: 100%;
+        height: auto !important;
     }
     .pdf-page-num {
         text-align: center;
@@ -31259,23 +31363,30 @@
         color: #cbd5e1;
         margin-top: 6px;
     }
+    @media (max-width: 640px) {
+        .viewer-title { font-size: 12.5px; }
+        .v-btn { padding: 4px 7px; font-size: 11px; }
+        .zoom-label { min-width: 38px; font-size: 11px; }
+        #pagesContainer { padding: 10px 6px 36px 6px; }
+    }
     @media print {
-        body { background: #ffffff; }
+        html, body { background: #ffffff; overflow: visible; }
         .viewer-bar, .pdf-page-num { display: none !important; }
-        #pagesContainer { padding: 0; gap: 0; }
-        .pdf-page-wrap { box-shadow: none; border-radius: 0; page-break-after: always; }
+        #pagesContainer { padding: 0; overflow: visible; }
+        .pdf-page-outer { margin: 0 auto; page-break-after: always; }
+        .pdf-page-wrap { box-shadow: none; border-radius: 0; }
     }
 </style>
 </head>
 <body>
     <header class="viewer-bar">
         <div class="viewer-title">
-            <span>📖 AI 스마트 재난상황관리 시스템 사용메뉴얼</span>
+            <span>📖 사용메뉴얼</span>
             <span id="pageCountBadge" class="viewer-badge">불러오는 중...</span>
         </div>
         <div class="viewer-controls">
             <button id="zoomOutBtn" type="button" class="v-btn" title="축소">－</button>
-            <span id="zoomLabel" class="zoom-label">100%</span>
+            <span id="zoomLabel" class="zoom-label">맞춤</span>
             <button id="zoomInBtn" type="button" class="v-btn" title="확대">＋</button>
             <button id="zoomFitBtn" type="button" class="v-btn" title="화면 맞춤">화면 맞춤</button>
             <button id="printBtn" type="button" class="v-btn" title="인쇄">🖨️ 인쇄</button>
@@ -31296,26 +31407,32 @@
             const zoomLabel = document.getElementById('zoomLabel');
 
             let pdfDoc = null;
-            let currentScale = 1.25;
+            let isFitMode = true;
+            let currentScale = 1.0;
             let renderToken = 0;
+            let resizeTimer = null;
 
-            function updateZoomLabel() {
-                zoomLabel.textContent = Math.round(currentScale * 100) + '%';
+            function getAvailableWidth() {
+                const cs = window.getComputedStyle(container);
+                const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+                const cw = (container.clientWidth || document.documentElement.clientWidth || window.innerWidth) - padX;
+                return Math.max(200, Math.min(cw, 1100));
             }
 
-            async function computeFitScale() {
-                if (!pdfDoc) return 1.25;
-                const firstPage = await pdfDoc.getPage(1);
-                const vp = firstPage.getViewport({ scale: 1 });
-                const maxW = Math.min(window.innerWidth - 40, 1080);
-                return Math.max(0.6, Math.min(2.2, maxW / vp.width));
+            async function computeFitScaleForPage(page) {
+                const vp = page.getViewport({ scale: 1 });
+                const availW = getAvailableWidth();
+                return Math.max(0.2, Math.min(2.5, availW / vp.width));
+            }
+
+            function updateZoomLabel(displayScale) {
+                zoomLabel.textContent = isFitMode ? '맞춤' : (Math.round((displayScale || currentScale) * 100) + '%');
             }
 
             async function renderAllPages() {
                 if (!pdfDoc) return;
                 const myToken = ++renderToken;
                 container.innerHTML = '';
-                updateZoomLabel();
                 const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
                 for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
@@ -31323,8 +31440,16 @@
                     const page = await pdfDoc.getPage(pageNum);
                     if (myToken !== renderToken) return;
 
-                    const viewport = page.getViewport({ scale: currentScale });
+                    const pageScale = isFitMode ? await computeFitScaleForPage(page) : currentScale;
+                    if (pageNum === 1) {
+                        currentScale = pageScale;
+                        updateZoomLabel(pageScale);
+                    }
+
+                    const viewport = page.getViewport({ scale: pageScale });
                     const outer = document.createElement('div');
+                    outer.className = isFitMode ? 'pdf-page-outer fit-mode' : 'pdf-page-outer';
+
                     const wrap = document.createElement('div');
                     wrap.className = 'pdf-page-wrap';
 
@@ -31377,7 +31502,7 @@
                     pdfDoc = await pdfjsLib.getDocument(docParams).promise;
                     badgeEl.textContent = '총 ' + pdfDoc.numPages + '페이지';
                     statusEl.style.display = 'none';
-                    currentScale = await computeFitScale();
+                    isFitMode = true;
                     await renderAllPages();
                 } catch (err) {
                     badgeEl.textContent = '오류';
@@ -31387,15 +31512,17 @@
             }
 
             document.getElementById('zoomInBtn').addEventListener('click', () => {
+                isFitMode = false;
                 currentScale = Math.min(3.0, +(currentScale + 0.2).toFixed(2));
                 renderAllPages();
             });
             document.getElementById('zoomOutBtn').addEventListener('click', () => {
-                currentScale = Math.max(0.5, +(currentScale - 0.2).toFixed(2));
+                isFitMode = false;
+                currentScale = Math.max(0.25, +(currentScale - 0.2).toFixed(2));
                 renderAllPages();
             });
-            document.getElementById('zoomFitBtn').addEventListener('click', async () => {
-                currentScale = await computeFitScale();
+            document.getElementById('zoomFitBtn').addEventListener('click', () => {
+                isFitMode = true;
                 renderAllPages();
             });
             document.getElementById('printBtn').addEventListener('click', () => window.print());
@@ -31431,6 +31558,14 @@
                         a.remove();
                     }
                 }
+            });
+
+            window.addEventListener('resize', () => {
+                if (!isFitMode || !pdfDoc) return;
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    renderAllPages();
+                }, 150);
             });
 
             init();
@@ -31496,7 +31631,7 @@
                         titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
                         timelineReportFormat: false,
                         timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
-                        unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', dynamicTimeline: [],
+                        unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', timeSituationEnd: '', situationEndContent: '', dynamicTimeline: [],
                         pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
                         bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
                         pSection2: '', pSection3: '', orgPolice: false, orgOffice: false, orgKepco: false, orgGas: false, orgCityDisaster: false,
@@ -31685,7 +31820,7 @@
         [titleTypeSelect, titleStepInput, eventAddrInput, pSection1, stationNameInput, jinapCntInput,
          gujoCntInput, gugeupCntInput, bldStructureInput, bldFloorsInput, bldAreaInput, bldAprDateInput, pSection3,
          etcInput, timeJiryeong, timeChuldong, unitSeonchak, timeSeonchak, unitMedical, timeMedical, 
-         timeChojin, timeWanjin].forEach(el => {
+         timeChojin, timeWanjin, timeSituationEnd].forEach(el => {
             if (el) {
                 el.addEventListener('input', triggerUpdateDebounced);
                 el.addEventListener('change', triggerUpdateDebounced);
@@ -31698,6 +31833,7 @@
 
         timelineReportFormatCheck.addEventListener('change', triggerUpdateDebounced);
         titleTypeSelect.addEventListener('change', () => {
+            syncWanjinContentRowVisibility();
             ensureHeaderTagInMemo();
             triggerUpdateDebounced();
         });
@@ -31826,7 +31962,7 @@
          stationNameInput, jinapCntInput, gujoCntInput, gugeupCntInput,
          bldStructureInput, bldFloorsInput, bldAreaInput, bldAprDateInput,
          etcInput, timeJiryeong, timeChuldong, unitSeonchak, timeSeonchak, unitMedical, timeMedical,
-         timeChojin, timeWanjin].forEach(el => {
+         timeChojin, timeWanjin, timeSituationEnd].forEach(el => {
             if (!el) return;
             el.addEventListener('blur', () => {
                 scheduleAfterImeCommit(() => {
