@@ -2738,10 +2738,11 @@
                             <span>🗺️ 소방안전지도 내용 입력</span>
                         </span>
                         <div style="display: flex; gap: 4px;">
-                            <button id="reinputSafetyMapBtn" type="button" style="display: none; background: #dc2626; color: #ffffff; border: none; padding: 3px 9px; border-radius: 5px; font-size: 11px; font-weight: 800; cursor: pointer;">재입력</button>
+                            <button id="reinputSafetyMapBtn" type="button" style="display: none; background: #dc2626; color: #ffffff; border: none; padding: 3px 9px; border-radius: 5px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;">소방력·주소 갱신</button>
                         </div>
                     </div>
                     <textarea id="safetyMapRawInput" rows="2" placeholder="소방안전지도 텍스트를 복사해서 붙여넣으세요 (붙여넣기 시 자동 입력)" style="min-height: 44px; font-size: 12px; font-weight: 600; border-color: #fecaca; background: #ffffff;" autocomplete="off"></textarea>
+                    <div id="safetyMapUsageHint" style="margin-top: 4px; font-size: 11px; font-weight: 600; color: #991b1b; opacity: 0.85; line-height: 1.35;">※ 다른 재난은 상단 [+ 새 탭] 또는 [현재 탭 초기화] 버튼을 사용해 주세요.</div>
                 </div>
 
                 <!-- 1. 보고서 제목 설정 -->
@@ -26590,9 +26591,13 @@
             if (!safetyMapRawInput || !reinputSafetyMapBtn) return;
             if (hidden) {
                 safetyMapRawInput.style.display = 'none';
+                safetyMapRawInput.placeholder = DEFAULT_SAFETY_MAP_PLACEHOLDER;
                 reinputSafetyMapBtn.style.display = 'inline-flex';
             } else {
                 safetyMapRawInput.style.display = 'block';
+                if (!isSafetyMapReinputMode) {
+                    safetyMapRawInput.placeholder = DEFAULT_SAFETY_MAP_PLACEHOLDER;
+                }
                 reinputSafetyMapBtn.style.display = 'none';
             }
         }
@@ -26628,10 +26633,13 @@
                 }
             });
         }
+        const DEFAULT_SAFETY_MAP_PLACEHOLDER = '소방안전지도 텍스트를 복사해서 붙여넣으세요 (붙여넣기 시 자동 입력)';
+        const REINPUT_SAFETY_MAP_PLACEHOLDER = '현재 재난의 변경된 소방안전지도 텍스트를 붙여넣으세요 (소방력·주소·타임라인 최신화)';
         if (reinputSafetyMapBtn) {
             reinputSafetyMapBtn.addEventListener('click', () => {
                 isSafetyMapReinputMode = true;
                 safetyMapRawInput.value = '';
+                safetyMapRawInput.placeholder = REINPUT_SAFETY_MAP_PLACEHOLDER;
                 setSafetyMapInputHidden(false);
                 safetyMapRawInput.focus();
                 saveCurrentTabData();
