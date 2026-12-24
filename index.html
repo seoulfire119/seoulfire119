@@ -32234,25 +32234,29 @@
                 titleSpan.textContent = t.name || t.defaultName || '상황';
                 tabEl.appendChild(titleSpan);
 
-                const closeBtn = document.createElement('button');
-                closeBtn.type = 'button';
-                closeBtn.className = 'tab-close';
-                closeBtn.innerHTML = '&times;';
-                closeBtn.title = tabs.length > 1 ? '탭 삭제' : '탭 닫기 (백지 초기화)';
-                closeBtn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    tabPendingDeleteId = t.id;
-                    const msg = document.getElementById('deleteTabModalMsg');
-                    if (msg) {
-                        msg.textContent = tabs.length > 1
-                            ? `[${t.name}] 탭을 삭제하시겠습니까?`
-                            : `[${t.name}] 탭을 닫고 빈 화면(상황 1)으로 초기화하시겠습니까?`;
-                    }
-                    const delModal = document.getElementById('deleteTabModal');
-                    openModal(delModal);
-                    document.getElementById('deleteTabConfirmBtn')?.focus();
-                });
-                tabEl.appendChild(closeBtn);
+                const tabDisplayName = (t.name || t.defaultName || '상황 1').trim();
+                const isSingleBlankTab = (tabs.length === 1) && (tabDisplayName === (t.defaultName || '상황 1'));
+                if (tabs.length > 1 || !isSingleBlankTab) {
+                    const closeBtn = document.createElement('button');
+                    closeBtn.type = 'button';
+                    closeBtn.className = 'tab-close';
+                    closeBtn.innerHTML = '&times;';
+                    closeBtn.title = tabs.length > 1 ? '탭 삭제' : '탭 닫기 (백지 초기화)';
+                    closeBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        tabPendingDeleteId = t.id;
+                        const msg = document.getElementById('deleteTabModalMsg');
+                        if (msg) {
+                            msg.textContent = tabs.length > 1
+                                ? `[${t.name}] 탭을 삭제하시겠습니까?`
+                                : `[${t.name}] 탭을 닫고 빈 화면(상황 1)으로 초기화하시겠습니까?`;
+                        }
+                        const delModal = document.getElementById('deleteTabModal');
+                        openModal(delModal);
+                        document.getElementById('deleteTabConfirmBtn')?.focus();
+                    });
+                    tabEl.appendChild(closeBtn);
+                }
 
                 tabEl.addEventListener('click', () => {
                     if (t.id !== activeTabId) {
