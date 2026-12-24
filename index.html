@@ -17,15 +17,15 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#0f172a">
 
-    <!-- html2canvas 라이브러리 (그림 파일 고화질 저장용) -->
-    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <!-- html2canvas 라이브러리 (비동기 로딩: 방화벽/폐쇄망 환경에서 화면 로딩 차단 방지) -->
+    <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
-    <!-- Pretendard(고딕) 웹폰트 CDN -->
-    <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+    <!-- 외부 아이콘·웹폰트 CDN (비차단 로딩: CDN 접속 지연·차단 시에도 화면 즉시 표시) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
+    <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" media="print" onload="this.media='all'">
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
     <style>
         *, *::before, *::after {
@@ -30215,22 +30215,48 @@
 
         const generateHwpReportBtn = document.getElementById('generateHwpReportBtn');
         if (generateHwpReportBtn) {
-            generateHwpReportBtn.addEventListener('click', () => {
+            generateHwpReportBtn.addEventListener('click', async () => {
                 try {
                     flushReportUpdate();
                     const data = collectReportDataForHwpx();
                     const hwpxBytes = buildDisasterReportHwpxBytes(data);
-                    const blob = new Blob([hwpxBytes], { type: 'application/hwp+zip' });
                     const safeTitle = data.fullDocTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '재난상황_대응보고서';
                     const fileName = `${safeTitle}(${data.fileDateTag}).hwpx`;
+
+                    const isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '')
+                        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                    const mimeType = isIOS ? 'application/octet-stream' : 'application/hwp+zip';
+                    const blob = new Blob([hwpxBytes], { type: mimeType });
+
+                    // 아이폰(Safari / 홈 화면 바로가기 앱)에서는 iOS 기본 공유 시트(파일에 저장·한컴독스 열기·카톡 전송) 우선 사용
+                    if (isIOS && typeof navigator.share === 'function' && typeof File === 'function') {
+                        try {
+                            const shareFile = new File([blob], fileName, { type: 'application/octet-stream' });
+                            if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
+                                await navigator.share({
+                                    files: [shareFile],
+                                    title: fileName
+                                });
+                                showToast(`한글 보고서(${fileName})가 생성되었습니다.`);
+                                return;
+                            }
+                        } catch (shareErr) {
+                            if (shareErr && shareErr.name === 'AbortError') {
+                                return;
+                            }
+                            console.warn('iOS navigator.share fallback:', shareErr);
+                        }
+                    }
+
                     const blobUrl = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = blobUrl;
                     a.download = fileName;
+                    a.rel = 'noopener';
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 3000);
+                    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
                     showToast(`한글 보고서(${fileName}) 파일이 생성되었습니다.`);
                 } catch (err) {
                     console.error('HWPX generation failed:', err);
