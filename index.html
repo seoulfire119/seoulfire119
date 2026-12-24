@@ -125,9 +125,9 @@
         }
         #historyModalOpenBtn,
         #resetModalOpenBtn {
-            background: #1e293b;
-            border: 2px solid #ffffff;
-            color: #ffffff;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            color: #0f172a;
             font-weight: 800;
             border-radius: 8px;
             padding: 5px 9px;
@@ -137,7 +137,7 @@
             text-align: center;
             justify-content: center;
             gap: 5px;
-            box-shadow: 0 2px 8px rgba(255, 255, 255, 0.18);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.22);
             transition: transform 0.14s ease, background 0.14s ease;
         }
         .hdr-btn-label {
@@ -172,8 +172,9 @@
         }
         #historyModalOpenBtn:hover,
         #resetModalOpenBtn:hover {
-            background: #334155;
-            border-color: #ffffff;
+            background: #e2e8f0;
+            border-color: #94a3b8;
+            color: #0f172a;
             transform: translateY(-1px);
         }
         #historyModalOpenBtn:active,
@@ -32233,23 +32234,25 @@
                 titleSpan.textContent = t.name || t.defaultName || '상황';
                 tabEl.appendChild(titleSpan);
 
-                if (tabs.length > 1) {
-                    const closeBtn = document.createElement('button');
-                    closeBtn.type = 'button';
-                    closeBtn.className = 'tab-close';
-                    closeBtn.innerHTML = '&times;';
-                    closeBtn.title = '탭 삭제';
-                    closeBtn.addEventListener('click', (e) => {
-                        e.stopPropagation();
-                        tabPendingDeleteId = t.id;
-                        const msg = document.getElementById('deleteTabModalMsg');
-                        if (msg) msg.textContent = `[${t.name}] 탭을 삭제하시겠습니까?`;
-                        const delModal = document.getElementById('deleteTabModal');
-                        openModal(delModal);
-                        document.getElementById('deleteTabConfirmBtn')?.focus();
-                    });
-                    tabEl.appendChild(closeBtn);
-                }
+                const closeBtn = document.createElement('button');
+                closeBtn.type = 'button';
+                closeBtn.className = 'tab-close';
+                closeBtn.innerHTML = '&times;';
+                closeBtn.title = tabs.length > 1 ? '탭 삭제' : '탭 닫기 (백지 초기화)';
+                closeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    tabPendingDeleteId = t.id;
+                    const msg = document.getElementById('deleteTabModalMsg');
+                    if (msg) {
+                        msg.textContent = tabs.length > 1
+                            ? `[${t.name}] 탭을 삭제하시겠습니까?`
+                            : `[${t.name}] 탭을 닫고 빈 화면(상황 1)으로 초기화하시겠습니까?`;
+                    }
+                    const delModal = document.getElementById('deleteTabModal');
+                    openModal(delModal);
+                    document.getElementById('deleteTabConfirmBtn')?.focus();
+                });
+                tabEl.appendChild(closeBtn);
 
                 tabEl.addEventListener('click', () => {
                     if (t.id !== activeTabId) {
@@ -32662,51 +32665,55 @@
         if (resetCancelBtn) {
             resetCancelBtn.addEventListener('click', () => closeModal(resetModal));
         }
+        function resetTabToBlank(cur) {
+            if (!cur) return;
+            pushToArchive(cur);
+            if (safetyMapRawInput) safetyMapRawInput.value = '';
+            setBldFetchStatus('');
+            updateSprinklerBadgeUI('');
+            cur.data = {
+                safetyMapRaw: '',
+                titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
+                timelineReportFormat: false,
+                timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
+                unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', timeSituationEnd: '', situationEndContent: '', dynamicTimeline: [],
+                pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
+                bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
+                pSection2: '', pSection3: '', orgPolice: false, orgOffice: false, orgKepco: false, orgGas: false, orgCityDisaster: false,
+                etcCheck: false, etcInput: '', pMemo: '', outputText: ''
+            };
+            cur.floorState = getDefaultFloorState();
+            cur.casualtyState = getDefaultCasualtyState();
+            cur.checklistState = { checkedItems: [], lastSelected: null };
+            cur.facilityState = getDefaultFacilityState();
+            cur.hazmatState = getDefaultHazmatState();
+            currentTabFacilityState = getDefaultFacilityState();
+            currentTabHazmatState = getDefaultHazmatState();
+            floorState.bldFloorUsageMap = null;
+            floorState.syncAllRooms = false;
+            if (typeof syncAllRoomsCheck !== 'undefined' && syncAllRoomsCheck) syncAllRoomsCheck.checked = false;
+            renderFacilityState(currentTabFacilityState);
+            renderHazmatState(currentTabHazmatState);
+            cur.archiveId = null;
+            cur.archivedAt = null;
+            if (tabs.length === 1) {
+                cur.defaultName = '상황 1';
+            }
+            cur.name = cur.defaultName || '상황 1';
+            isSafetyMapReinputMode = false;
+            loadTabData(cur.id);
+            setSafetyMapInputHidden(false);
+            resetWorkspaceScrollToTop();
+            setBldFetchStatus('');
+            updateSprinklerBadgeUI('');
+            saveToLocalStorageHistory();
+        }
+
         if (resetConfirmBtn) {
             resetConfirmBtn.addEventListener('click', () => {
+                saveCurrentTabData();
                 const cur = tabs.find(t => t.id === activeTabId);
-                if (cur) {
-                    pushToArchive(cur);
-                    if (safetyMapRawInput) safetyMapRawInput.value = '';
-                    setBldFetchStatus('');
-                    updateSprinklerBadgeUI('');
-                    cur.data = {
-                        safetyMapRaw: '',
-                        titleType: '화재', titleLoc: '', titleStep: '', eventAddr: '',
-                        timelineReportFormat: false,
-                        timeJiryeong: '', timeChuldong: '', unitSeonchak: '', timeSeonchak: '',
-                        unitMedical: '', timeMedical: '', timeChojin: '', timeWanjin: '', wanjinContent: '', timeSituationEnd: '', situationEndContent: '', dynamicTimeline: [],
-                        pSection1: '', stationName: '', jinapCnt: '', gujoCnt: '', gugeupCnt: '',
-                        bldInclude: false, bldStructure: '', bldFloors: '', bldArea: '', bldAprDate: '', bldSprinkler: '', bldSprinklerDetail: '',
-                        pSection2: '', pSection3: '', orgPolice: false, orgOffice: false, orgKepco: false, orgGas: false, orgCityDisaster: false,
-                        etcCheck: false, etcInput: '', pMemo: '', outputText: ''
-                    };
-                    cur.floorState = getDefaultFloorState();
-                    cur.casualtyState = getDefaultCasualtyState();
-                    cur.checklistState = { checkedItems: [], lastSelected: null };
-                    cur.facilityState = getDefaultFacilityState();
-                    cur.hazmatState = getDefaultHazmatState();
-                    currentTabFacilityState = getDefaultFacilityState();
-                    currentTabHazmatState = getDefaultHazmatState();
-                    floorState.bldFloorUsageMap = null;
-                    floorState.syncAllRooms = false;
-                    if (typeof syncAllRoomsCheck !== 'undefined' && syncAllRoomsCheck) syncAllRoomsCheck.checked = false;
-                    renderFacilityState(currentTabFacilityState);
-                    renderHazmatState(currentTabHazmatState);
-                    cur.archiveId = null;
-                    cur.archivedAt = null;
-                    if (tabs.length === 1) {
-                        cur.defaultName = '상황 1';
-                    }
-                    cur.name = cur.defaultName || '상황 1';
-                    isSafetyMapReinputMode = false;
-                    loadTabData(cur.id);
-                    setSafetyMapInputHidden(false);
-                    resetWorkspaceScrollToTop();
-                    setBldFetchStatus('');
-                    updateSprinklerBadgeUI('');
-                    saveToLocalStorageHistory();
-                }
+                resetTabToBlank(cur);
                 closeModal(resetModal);
                 showToast('현재 탭이 초기화되었습니다.');
             });
@@ -32728,6 +32735,11 @@
                 if (activeTabId === tabPendingDeleteId) activeTabId = tabs[tabs.length - 1].id;
                 saveToLocalStorageHistory();
                 loadTabData(activeTabId);
+            } else if (tabPendingDeleteId && tabs.length === 1) {
+                saveCurrentTabData();
+                const target = tabs.find(t => t.id === tabPendingDeleteId) || tabs[0];
+                resetTabToBlank(target);
+                showToast('탭이 닫히고 빈 화면(상황 1)으로 초기화되었습니다.');
             }
             closeModal(document.getElementById('deleteTabModal'));
         });
