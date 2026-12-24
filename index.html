@@ -26307,6 +26307,16 @@
                     if (tReJiryeong) timeJiryeong.value = tReJiryeong;
                     if (tReChuldong) timeChuldong.value = tReChuldong;
                     parseSection1ForTimeline(rawText, tReArrival, tReChuldong, true);
+                    syncWanjinContentRowVisibility();
+                    // 소방력·주소 갱신 시 초진/완진 시간이 있으면 1번 진행단계만 맞추고 5번 소방 대응상황은 기존 내용 보존
+                    if (!isNonFireDisasterType()) {
+                        if (timeWanjin.value.trim()) {
+                            titleStepInput.value = '완진';
+                            handleStepChange('완진');
+                        } else if (timeChojin.value.trim()) {
+                            titleStepInput.value = '초진';
+                        }
+                    }
                 } catch (eTime) { console.warn('재입력 출동타임라인 추출 예외:', eTime); }
 
                 // 4) 아래 보라색 글씨(차량 대수, 인원) 및 보고서 반영
@@ -26566,17 +26576,33 @@
                 gugeupCntInput.value = String(finalGugeupCnt);
             } catch (e8) { console.warn('차량 대수 계산 예외:', e8); }
 
-            // 9. 선착대명 또는 선착대 시간이 추출되었을 때 6번 소방 대응상황에 동기화
+            // 9. 초진/완진 시간에 맞춰 1번 진행단계 자동 조정 및 5번 소방 대응상황 동기화
             try {
+                syncWanjinContentRowVisibility();
+                const hasInitWanjin = !isNonFireDisasterType() && Boolean(timeWanjin.value.trim());
+                const hasInitChojin = !isNonFireDisasterType() && Boolean(timeChojin.value.trim());
+
+                if (hasInitWanjin) {
+                    titleStepInput.value = '완진';
+                    handleStepChange('완진');
+                } else if (hasInitChojin) {
+                    titleStepInput.value = '초진';
+                    handleStepChange('초진');
+                }
+
                 const uName = sanitizeSeonchakUnitValue(unitSeonchak.value);
-                if (uName) {
+                if (hasInitWanjin || hasInitChojin) {
+                    pSection2.value = uName
+                        ? `선착대(${uName}) 도착 시 화재진압작전 실시`
+                        : '선착대 도착 시 화재진압작전 실시';
+                } else if (uName) {
                     pSection2.value = `선착대(${uName}) 도착 시 `;
                 } else if (timeSeonchak.value.trim()) {
                     pSection2.value = `선착대 도착 시 `;
                 } else {
                     pSection2.value = '';
                 }
-            } catch (e9) { console.warn('6번 선착대 동기화 예외:', e9); }
+            } catch (e9) { console.warn('5번 선착대·진행단계 동기화 예외:', e9); }
 
             ensureHeaderTagInMemo();
             assembleReportText();
