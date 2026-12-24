@@ -28517,9 +28517,29 @@
             triggerUpdateDebounced();
         });
 
-        // 3번 타임라인에서 완진 시간을 입력/변경하면 바로 아래 완진 내용 칸 표시 및 최종보고서 실시간 연동
+        // 3번 타임라인에서 초진 시간을 입력하면 1번 진행단계를 '초진'으로 자동 변경 (완진 시간이 없을 때, 5번 기존 내용 보존)
+        timeChojin.addEventListener('input', () => {
+            if (!isNonFireDisasterType() && timeChojin.value.trim() && !timeWanjin.value.trim()) {
+                if (titleStepInput.value.trim() !== '초진') {
+                    titleStepInput.value = '초진';
+                }
+            }
+            triggerUpdateDebounced();
+        });
+
+        // 3번 타임라인에서 완진 시간을 입력/변경하면 1번 진행단계를 '완진'으로 자동 변경, 완진 내용 칸 표시 및 최종보고서 실시간 연동
         timeWanjin.addEventListener('input', () => {
             syncWanjinContentRowVisibility();
+            if (!isNonFireDisasterType()) {
+                if (timeWanjin.value.trim()) {
+                    if (titleStepInput.value.trim() !== '완진') {
+                        titleStepInput.value = '완진';
+                        handleStepChange('완진');
+                    }
+                } else if (timeChojin.value.trim() && titleStepInput.value.trim() === '완진') {
+                    titleStepInput.value = '초진';
+                }
+            }
             if (document.activeElement !== pSection2) {
                 const wTime = formatTime(timeWanjin.value.trim()) || timeWanjin.value.trim() || '';
                 const wanjinStr = wTime ? `※완진(${wTime}) - ` : `※완진 - `;
