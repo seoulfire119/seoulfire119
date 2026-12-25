@@ -2578,6 +2578,46 @@
             font-weight: 700;
             color: #dc2626;
         }
+        .hwpx-stage-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin: 12px 0 16px 0;
+        }
+        .hwpx-stage-opt {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 13px 10px;
+            border-radius: 10px;
+            border: 2px solid #cbd5e1;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 14px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .hwpx-stage-opt:hover {
+            border-color: #94a3b8;
+            background: #f1f5f9;
+        }
+        .hwpx-stage-opt.selected {
+            border-color: #2563eb;
+            background: #eff6ff;
+            color: #1d4ed8;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+        }
+        .hwpx-stage-opt .opt-sub {
+            font-size: 11px;
+            font-weight: 600;
+            color: #64748b;
+        }
+        .hwpx-stage-opt.selected .opt-sub {
+            color: #2563eb;
+        }
     </style>
 </head>
 <body>
@@ -3826,6 +3866,25 @@
                 <div class="modal-btns">
                     <button id="deleteTabCancelBtn" class="modal-btn btn-cancel">취소 (ESC)</button>
                     <button id="deleteTabConfirmBtn" class="modal-btn btn-danger">삭제 (Enter)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 한글 보고서 발령 단계 선택 모달 -->
+        <div id="hwpxStageModal" class="modal hidden">
+            <div class="modal-body" style="max-width: 340px;">
+                <h3>📄 한글 보고서 발령 구분 선택</h3>
+                <div class="hwpx-stage-options">
+                    <button type="button" class="hwpx-stage-opt selected" data-stage="긴급지원단" id="hwpxOptSupportBtn">
+                        <span>🚨 긴급지원단</span>
+                    </button>
+                    <button type="button" class="hwpx-stage-opt" data-stage="대응1단계" id="hwpxOptStage1Btn">
+                        <span>🔥 대응1단계</span>
+                    </button>
+                </div>
+                <div class="modal-btns">
+                    <button id="hwpxStageCancelBtn" type="button" class="modal-btn btn-cancel">취소 (ESC)</button>
+                    <button id="hwpxStageConfirmBtn" type="button" class="modal-btn" style="background: #2563eb; color: #ffffff;">확인 (생성)</button>
                 </div>
             </div>
         </div>
@@ -29539,7 +29598,7 @@
             }
         }
 
-        function collectReportDataForHwpx() {
+        function collectReportDataForHwpx(issueStageOverride = '') {
             const now = new Date();
             const days = ['일', '월', '화', '수', '목', '금', '토'];
             const yyyy = now.getFullYear();
@@ -29698,7 +29757,12 @@
                 const sNum = parseInt(m[1], 10);
                 if (sNum > maxResponseStage) maxResponseStage = sNum;
             }
-            const issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
+            let issueTarget = maxResponseStage > 0 ? `대응${maxResponseStage}단계를 발령하여` : '긴급지원단을 발령하여';
+            if (issueStageOverride === '대응1단계') {
+                issueTarget = '대응1단계를 발령하여';
+            } else if (issueStageOverride === '긴급지원단') {
+                issueTarget = '긴급지원단을 발령하여';
+            }
             const blueBoxText = isRescue
                 ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
                 : `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
@@ -30261,53 +30325,100 @@
         }
 
         const generateHwpReportBtn = document.getElementById('generateHwpReportBtn');
-        if (generateHwpReportBtn) {
-            generateHwpReportBtn.addEventListener('click', async () => {
-                try {
-                    flushReportUpdate();
-                    const data = collectReportDataForHwpx();
-                    const hwpxBytes = buildDisasterReportHwpxBytes(data);
-                    const safeTitle = data.fullDocTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '재난상황_대응보고서';
-                    const fileName = `${safeTitle}(${data.fileDateTag}).hwpx`;
+        const hwpxStageModal = document.getElementById('hwpxStageModal');
+        const hwpxOptSupportBtn = document.getElementById('hwpxOptSupportBtn');
+        const hwpxOptStage1Btn = document.getElementById('hwpxOptStage1Btn');
+        const hwpxStageCancelBtn = document.getElementById('hwpxStageCancelBtn');
+        const hwpxStageConfirmBtn = document.getElementById('hwpxStageConfirmBtn');
+        let selectedHwpxIssueStage = '긴급지원단';
 
-                    const isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '')
-                        || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-                    const mimeType = isIOS ? 'application/octet-stream' : 'application/hwp+zip';
-                    const blob = new Blob([hwpxBytes], { type: mimeType });
+        function setSelectedHwpxIssueStage(stage) {
+            selectedHwpxIssueStage = (stage === '대응1단계') ? '대응1단계' : '긴급지원단';
+            if (hwpxOptSupportBtn) hwpxOptSupportBtn.classList.toggle('selected', selectedHwpxIssueStage === '긴급지원단');
+            if (hwpxOptStage1Btn) hwpxOptStage1Btn.classList.toggle('selected', selectedHwpxIssueStage === '대응1단계');
+        }
 
-                    // 아이폰(Safari / 홈 화면 바로가기 앱)에서는 iOS 기본 공유 시트(파일에 저장·한컴독스 열기·카톡 전송) 우선 사용
-                    if (isIOS && typeof navigator.share === 'function' && typeof File === 'function') {
-                        try {
-                            const shareFile = new File([blob], fileName, { type: 'application/octet-stream' });
-                            if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
-                                await navigator.share({
-                                    files: [shareFile],
-                                    title: fileName
-                                });
-                                showToast(`한글 보고서(${fileName})가 생성되었습니다.`);
-                                return;
-                            }
-                        } catch (shareErr) {
-                            if (shareErr && shareErr.name === 'AbortError') {
-                                return;
-                            }
-                            console.warn('iOS navigator.share fallback:', shareErr);
+        function detectDefaultHwpxIssueStage() {
+            let detected = '긴급지원단';
+            document.querySelectorAll('#dynamicTimelineContainer div[id^="dyn-timeline-"]').forEach(row => {
+                const l = (row.querySelector('.dyn-label')?.value || '').trim();
+                const tRaw = (row.querySelector('.dyn-time')?.value || '').trim();
+                if (l && tRaw && /대응\s*[123]\s*단계/.test(l)) {
+                    detected = '대응1단계';
+                }
+            });
+            if (pSection1 && /대응\s*[123]\s*단계/.test(pSection1.value || '')) {
+                detected = '대응1단계';
+            }
+            return detected;
+        }
+
+        async function executeHwpxReportGeneration(issueStage) {
+            try {
+                flushReportUpdate();
+                const data = collectReportDataForHwpx(issueStage);
+                const hwpxBytes = buildDisasterReportHwpxBytes(data);
+                const safeTitle = data.fullDocTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '재난상황_대응보고서';
+                const fileName = `${safeTitle}(${data.fileDateTag}).hwpx`;
+
+                const isIOS = /iP(hone|ad|od)/i.test(navigator.userAgent || '')
+                    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+                const mimeType = isIOS ? 'application/octet-stream' : 'application/hwp+zip';
+                const blob = new Blob([hwpxBytes], { type: mimeType });
+
+                // 아이폰(Safari / 홈 화면 바로가기 앱)에서는 iOS 기본 공유 시트(파일에 저장·한컴독스 열기·카톡 전송) 우선 사용
+                if (isIOS && typeof navigator.share === 'function' && typeof File === 'function') {
+                    try {
+                        const shareFile = new File([blob], fileName, { type: 'application/octet-stream' });
+                        if (!navigator.canShare || navigator.canShare({ files: [shareFile] })) {
+                            await navigator.share({
+                                files: [shareFile],
+                                title: fileName
+                            });
+                            showToast(`한글 보고서(${fileName})가 생성되었습니다.`);
+                            return;
                         }
+                    } catch (shareErr) {
+                        if (shareErr && shareErr.name === 'AbortError') {
+                            return;
+                        }
+                        console.warn('iOS navigator.share fallback:', shareErr);
                     }
+                }
 
-                    const blobUrl = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = blobUrl;
-                    a.download = fileName;
-                    a.rel = 'noopener';
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
-                    showToast(`한글 보고서(${fileName}) 파일이 생성되었습니다.`);
-                } catch (err) {
-                    console.error('HWPX generation failed:', err);
-                    showToast('한글 보고서 파일 생성 중 오류가 발생했습니다.');
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = blobUrl;
+                a.download = fileName;
+                a.rel = 'noopener';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+                showToast(`한글 보고서(${fileName}) 파일이 생성되었습니다.`);
+            } catch (err) {
+                console.error('HWPX generation failed:', err);
+                showToast('한글 보고서 파일 생성 중 오류가 발생했습니다.');
+            }
+        }
+
+        if (hwpxOptSupportBtn) hwpxOptSupportBtn.addEventListener('click', () => setSelectedHwpxIssueStage('긴급지원단'));
+        if (hwpxOptStage1Btn) hwpxOptStage1Btn.addEventListener('click', () => setSelectedHwpxIssueStage('대응1단계'));
+        if (hwpxStageCancelBtn) hwpxStageCancelBtn.addEventListener('click', () => closeModal(hwpxStageModal));
+        if (hwpxStageConfirmBtn) {
+            hwpxStageConfirmBtn.addEventListener('click', async () => {
+                closeModal(hwpxStageModal);
+                await executeHwpxReportGeneration(selectedHwpxIssueStage);
+            });
+        }
+        if (generateHwpReportBtn) {
+            generateHwpReportBtn.addEventListener('click', () => {
+                if (hwpxStageModal) {
+                    setSelectedHwpxIssueStage(detectDefaultHwpxIssueStage());
+                    openModal(hwpxStageModal);
+                    hwpxStageConfirmBtn?.focus();
+                } else {
+                    executeHwpxReportGeneration('긴급지원단');
                 }
             });
         }
@@ -32955,11 +33066,24 @@
         window.addEventListener('keydown', (e) => {
             const deleteTabModal = document.getElementById('deleteTabModal');
             const resetModal = document.getElementById('resetModal');
+            const hwpxModal = document.getElementById('hwpxStageModal');
 
             const isDeleteTabOpen = deleteTabModal && !deleteTabModal.classList.contains('hidden');
             const isResetOpen = resetModal && !resetModal.classList.contains('hidden');
+            const isHwpxModalOpen = hwpxModal && !hwpxModal.classList.contains('hidden');
 
-            if (isDeleteTabOpen) {
+            if (isHwpxModalOpen) {
+                if (e.key === 'Enter') {
+                    if (document.activeElement === document.getElementById('hwpxStageCancelBtn')) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    document.getElementById('hwpxStageConfirmBtn')?.click();
+                } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    document.getElementById('hwpxStageCancelBtn')?.click();
+                }
+            } else if (isDeleteTabOpen) {
                 if (e.key === 'Enter') {
                     if (document.activeElement === document.getElementById('deleteTabCancelBtn')) {
                         return;
