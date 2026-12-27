@@ -22106,6 +22106,11 @@
                     if (flrHall) {
                         aptHallBadgeEl.textContent = flrHall;
                         aptHallBadgeEl.style.display = 'inline-flex';
+                        if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
+                            currentFacilitySelectedBld.aptHallType = flrHall;
+                            const tObjHall = tabs.find(t => t.id === (currentFacilitySelectedBld.appliedTabId || activeTabId));
+                            if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = flrHall;
+                        }
                     }
                 }
 
@@ -22172,6 +22177,11 @@
                 aptHallBadgeEl.textContent = kaptHallType;
                 aptHallBadgeEl.style.display = 'inline-flex';
                 aptHallBadgeEl.dataset.kaptConfirmed = '1';
+                if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
+                    currentFacilitySelectedBld.aptHallType = kaptHallType;
+                    const tObjHall = tabs.find(t => t.id === (currentFacilitySelectedBld.appliedTabId || activeTabId));
+                    if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = kaptHallType;
+                }
             }).catch(() => {});
 
             // (D) 숙박시설 전용 소방청 특정소방대상물 소방시설정보서비스 API 교차검증 (비숙박 건축물은 호출 생략)
@@ -29643,7 +29653,7 @@
             const isRescueEndStep = isRescue && /상황\s*종료|현장\s*활동\s*종료|최종/.test(stepLabel);
             const displayStepLabel = isRescueEndStep ? '최종' : stepLabel;
             const titleMainPrefix = `${titleLoc || '서울특별시'} ${disasterType} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
-            const titleStepSuffix = `(${displayStepLabel})`;
+            const titleStepSuffix = ` (${displayStepLabel})`;
             const titleStepIsRed = /초진|완진|최종/.test(displayStepLabel);
             const fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
 
@@ -29789,8 +29799,8 @@
                 issueTarget = '긴급지원단을 발령하여';
             }
             const blueBoxText = isRescue
-                ? `${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
-                : `${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
+                ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
+                : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
             const overviewText = isRescue
                 ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
                 : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`;
@@ -29809,7 +29819,19 @@
             const bldItem = (selBld && selBld.item) ? selBld.item : null;
             const bldLedgerType = (selBld && selBld.ledgerType) ? selBld.ledgerType : (titleLoc.replace(/^[가-힣]{1,5}구\s*/, '').trim() || '');
             const hhldNum = bldItem ? ((parseInt(bldItem.hhldCnt || '0', 10) || 0) + (parseInt(bldItem.hoCnt || '0', 10) || 0)) : 0;
-            const bldUsageTitle = bldLedgerType || ((bldItem && bldItem.mainPurpsCdNm) ? bldItem.mainPurpsCdNm : '-');
+            let bldUsageTitle = bldLedgerType || ((bldItem && bldItem.mainPurpsCdNm) ? bldItem.mainPurpsCdNm : '-');
+            const aptHallBadgeNode = document.getElementById('bldLedgerAptHallBadge');
+            const badgeHallType = (aptHallBadgeNode && aptHallBadgeNode.style.display !== 'none') ? aptHallBadgeNode.textContent.trim() : '';
+            const resolvedAptHallType = (
+                (selBld && selBld.aptHallType) ||
+                (activeTabForAddr && activeTabForAddr.data && activeTabForAddr.data.bldAptHallType) ||
+                badgeHallType ||
+                (bldItem && typeof detectApartmentHallType === 'function' ? detectApartmentHallType(bldItem, bldLedgerType, rawBldNmForAddr) : '') ||
+                ''
+            ).trim();
+            if (resolvedAptHallType && /아파트/.test(bldUsageTitle) && !/\((?:계단식|복도식|복합식)\)/.test(bldUsageTitle)) {
+                bldUsageTitle = `${bldUsageTitle}(${resolvedAptHallType})`;
+            }
             const bldStruct = (bldStructureInput && bldStructureInput.value.trim()) || (bldItem && (bldItem.strctCdNm || bldItem.etcStrct)) || '-';
             const bldFloorsRaw = (bldFloorsInput && bldFloorsInput.value.trim()) || (bldItem && bldItem.grndFlrCnt ? `${bldItem.grndFlrCnt}/${bldItem.ugrndFlrCnt || 0}` : '');
             let bldFloorsDisp = '';
@@ -29888,7 +29910,7 @@
                 for (const ch of String(s || '')) len += /[가-힣]/.test(ch) ? 1.0 : 0.55;
                 return len;
             };
-            const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix}(초진)`));
+            const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix} (초진)`));
             let titleRatio = 95, titleSpacing = -6;
             if (titleVLen > 23) { titleRatio = 66; titleSpacing = -19; }
             else if (titleVLen > 20) { titleRatio = 74; titleSpacing = -16; }
@@ -30035,9 +30057,9 @@
                   <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="4000" heightRelTo="ABSOLUTE" protect="0"/>
                   <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
                   <hp:outMargin left="0" right="0" top="120" bottom="280"/>
-                  <hp:inMargin left="510" right="510" top="280" bottom="280"/>
+                  <hp:inMargin left="340" right="340" top="260" bottom="260"/>
                   <hp:tr>
-                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 6, 0), 1, 1, { l: 510, r: 510, t: 280, b: 280 })}
+                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 6, 9), 1, 1, { l: 340, r: 340, t: 260, b: 260 })}
                   </hp:tr>
                 </hp:tbl>
               </hp:run>
@@ -30074,10 +30096,10 @@
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
             const bldTextRows = [
-                para(`· 용    도 : ${d.bldUsageTitle}`, 20, 0),
-                para(`· 구    조 : ${d.bldStructLine}`, 20, 0),
-                para(`· 연 면 적 : ${d.bldArea}`, 20, 0),
-                para(`· 사용승인 : ${d.bldApr}`, 20, 0)
+                para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
+                para(`‧ 구    조 : ${d.bldStructLine}`, 20, 0),
+                para(`‧ 연 면 적 : ${d.bldArea}`, 20, 0),
+                para(`‧ 사용승인 : ${d.bldApr}`, 20, 0)
             ];
             if (d.spStatus && !String(d.spStatus).includes('확인필요')) {
                 bldTextRows.push(para(`※ S/P 여부 : ${d.spStatus}`, 20, 0));
@@ -30137,7 +30159,7 @@
   ${(Array.isArray(d.timelineSegments) && d.timelineSegments.length > 0)
       ? multiRunPara(
           d.timelineSegments.reduce((acc, seg, idx) => {
-              acc.push({ c: 8, t: idx === 0 ? '· ' : ', ' });
+              acc.push({ c: 8, t: idx === 0 ? '‧ ' : ', ' });
               acc.push({ c: (seg.kind === 'blue' || seg.kind === 'chojin') ? 28 : ((seg.kind === 'red' || seg.kind === 'wanjin') ? 29 : 8), t: seg.text });
               return acc;
           }, []),
@@ -30290,16 +30312,17 @@
         <hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead>
       </hh:numbering>
     </hh:numberings>
-    <hh:paraProperties itemCnt="9">
+    <hh:paraProperties itemCnt="10">
       ${makeParaPr(0, 'LEFT', 0, 0, 60, 138, 0)}
       ${makeParaPr(1, 'RIGHT', 0, 0, 60, 130, 0)}
       ${makeParaPr(2, 'CENTER', 0, 0, 60, 128, 0)}
       ${makeParaPr(3, 'LEFT', 0, 320, 160, 168, 0)}
       ${makeParaPr(4, 'LEFT', 480, 40, 150, 168, 0)}
       ${makeParaPr(5, 'LEFT', 1000, 0, 80, 135, 0)}
-      ${makeParaPr(6, 'LEFT', 480, 40, 150, 168, -7960)}
+      ${makeParaPr(6, 'JUSTIFY', 480, 40, 150, 168, -7960)}
       ${makeParaPr(7, 'LEFT', 0, 160, 80, 138, 0)}
       ${makeParaPr(8, 'LEFT', 480, 0, 70, 138, 0)}
+      ${makeParaPr(9, 'JUSTIFY', 0, 0, 60, 145, 0)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
