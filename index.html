@@ -29913,7 +29913,7 @@
             const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix} (초진)`));
 
             // 15pt 한컴돋움 굵게 문단의 균일 장평·자간 자동 맞춤 (LEFT 정렬 + 단어 단위 줄바꿈 + 윗줄 오른쪽 여백 최소화)
-            const fitUniformTwoLine = (fullText, baseCap, initLead = 0.4, defaultR = 94, defaultS = -2) => {
+            const fitUniformTwoLine = (fullText, baseCap, initLead = 0.4, defaultR = 94, defaultS = -2, maxFill = 0.97) => {
                 const words = String(fullText || '').trim().split(/\s+/).filter(Boolean);
                 let bestR = defaultR, bestS = defaultS, bestScore = -1e9;
                 const candidates = [
@@ -29940,8 +29940,7 @@
                     if (lines === 1) line1Len = cur;
                     if (lines > 2) continue;
                     const fillRatio = line1Len / cap;
-                    // 실제 한컴돋움 15pt 굵게 렌더링 오차(1~2%)를 감안해 97% 이하 안전 범위에서 윗줄이 가장 꽉 차는 후보 선택
-                    const score = (fillRatio <= 0.97 ? fillRatio * 100 : (0.97 - (fillRatio - 0.97) * 8) * 100) + (cand.r * 0.04);
+                    const score = (fillRatio <= maxFill ? fillRatio * 100 : (maxFill - (fillRatio - maxFill) * 8) * 100) + (cand.r * 0.04);
                     if (score > bestScore) {
                         bestScore = score;
                         bestR = cand.r;
@@ -29950,10 +29949,10 @@
                 }
                 return { r: bestR, s: bestS };
             };
-            const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 31.2, 0.4, 94, -2);
+            const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 31.2, 0.4, 94, -2, 0.97);
             const blueBoxRatio = blueBoxFit.r;
             const blueBoxSpacing = blueBoxFit.s;
-            const overviewFit = fitUniformTwoLine(d.overviewText, 31.0, 5.55, 94, -2);
+            const overviewFit = fitUniformTwoLine(d.overviewText, 32.3, 5.55, 94, -2, 0.985);
             const overviewRatio = overviewFit.r;
             const overviewSpacing = overviewFit.s;
             let titleRatio = 95, titleSpacing = -6;
