@@ -2585,30 +2585,55 @@
             margin: 12px 0 16px 0;
         }
         .hwpx-stage-opt {
+            position: relative;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             gap: 4px;
-            padding: 13px 10px;
+            padding: 16px 10px;
             border-radius: 10px;
-            border: 2px solid #cbd5e1;
-            background: #f8fafc;
-            color: #334155;
-            font-size: 14px;
+            border: 2px solid #e2e8f0;
+            background: #f1f5f9;
+            color: #64748b;
+            font-size: 14.5px;
             font-weight: 800;
             cursor: pointer;
+            opacity: 0.72;
             transition: all 0.14s ease;
         }
         .hwpx-stage-opt:hover {
+            opacity: 0.92;
             border-color: #94a3b8;
-            background: #f1f5f9;
+            background: #e2e8f0;
+        }
+        .hwpx-stage-opt .opt-check {
+            display: none;
+            position: absolute;
+            top: 6px;
+            right: 7px;
+            font-size: 11px;
+            font-weight: 900;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.24);
+            color: #ffffff;
         }
         .hwpx-stage-opt.selected {
-            border-color: #2563eb;
-            background: #eff6ff;
-            color: #1d4ed8;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+            opacity: 1;
+            border-color: #1d4ed8;
+            background: #2563eb;
+            color: #ffffff;
+            transform: scale(1.02);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+        }
+        .hwpx-stage-opt[data-stage="대응1단계"].selected {
+            border-color: #b91c1c;
+            background: #dc2626;
+            box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);
+        }
+        .hwpx-stage-opt.selected .opt-check {
+            display: inline-block;
         }
         .hwpx-stage-opt .opt-sub {
             font-size: 11px;
@@ -29806,8 +29831,11 @@
 
             const mob = parseMobilizationFromSafetyMap(safetyMapRawInput ? safetyMapRawInput.value : '');
 
+            const isResponseStage = (issueStageOverride === '대응1단계') || (!issueStageOverride && maxResponseStage > 0);
+
             return {
                 isRescue,
+                isResponseStage,
                 titleMainPrefix,
                 titleStepSuffix,
                 titleStepIsRed,
@@ -29987,8 +30015,7 @@
                     )}
                     ${makeCell(2, 0, COL_ORG, 4700, 9,
                         para('서울특별시', 15, 2) +
-                        para('긴급구조현장지휘대', 16, 2) +
-                        para('긴급구조통제단', 15, 2),
+                        (d.isResponseStage ? para('긴급구조통제단', 15, 2) : para('긴급구조현장지휘대', 16, 2)),
                         1, 1, { l: 60, r: 60, t: 100, b: 100 }
                     )}
                   </hp:tr>
@@ -30047,13 +30074,13 @@
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
             const bldTextRows = [
-                multiRunPara([{ c: 19, t: 'ㅇ 용    도 : ' }, { c: 20, t: d.bldUsageTitle }], 0),
-                multiRunPara([{ c: 19, t: 'ㅇ 구    조 : ' }, { c: 20, t: d.bldStructLine }], 0),
-                multiRunPara([{ c: 19, t: 'ㅇ 연 면 적 : ' }, { c: 20, t: d.bldArea }], 0),
-                multiRunPara([{ c: 19, t: 'ㅇ 사용승인 : ' }, { c: 20, t: d.bldApr }], 0)
+                para(`· 용    도 : ${d.bldUsageTitle}`, 20, 0),
+                para(`· 구    조 : ${d.bldStructLine}`, 20, 0),
+                para(`· 연 면 적 : ${d.bldArea}`, 20, 0),
+                para(`· 사용승인 : ${d.bldApr}`, 20, 0)
             ];
             if (d.spStatus && !String(d.spStatus).includes('확인필요')) {
-                bldTextRows.push(multiRunPara([{ c: 19, t: 'ㅇ S/P 여부 : ' }, { c: 20, t: d.spStatus }], 0));
+                bldTextRows.push(para(`※ S/P 여부 : ${d.spStatus}`, 20, 0));
             }
             const bldTextParas = bldTextRows.join('');
 
@@ -30159,7 +30186,7 @@
       <hh:paraPr id="${id}" tabPrIDRef="0" condense="0" fontLineHeight="0" snapToGrid="1" suppressLineNumbers="0" checked="0">
         <hh:align horizontal="${align}" vertical="BASELINE"/>
         <hh:heading type="NONE" idRef="0" level="0"/>
-        <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="KEEP_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>
+        <hh:breakSetting breakLatinWord="KEEP_WORD" breakNonLatinWord="BREAK_WORD" widowOrphan="0" keepWithNext="0" keepLines="0" pageBreakBefore="0" lineWrap="BREAK"/>
         <hh:autoSpacing eAsianEng="0" eAsianNum="0"/>
         <hh:margin>
           <hc:intent value="${intent}" unit="HWPUNIT"/>
@@ -30337,6 +30364,10 @@
             selectedHwpxIssueStage = (stage === '대응1단계') ? '대응1단계' : '긴급지원단';
             if (hwpxOptSupportBtn) hwpxOptSupportBtn.classList.toggle('selected', selectedHwpxIssueStage === '긴급지원단');
             if (hwpxOptStage1Btn) hwpxOptStage1Btn.classList.toggle('selected', selectedHwpxIssueStage === '대응1단계');
+            if (hwpxStageConfirmBtn) {
+                hwpxStageConfirmBtn.textContent = `확인 (${selectedHwpxIssueStage} 생성)`;
+                hwpxStageConfirmBtn.style.background = (selectedHwpxIssueStage === '대응1단계') ? '#dc2626' : '#2563eb';
+            }
         }
 
         function detectDefaultHwpxIssueStage() {
