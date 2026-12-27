@@ -29912,26 +29912,23 @@
             };
             const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix} (초진)`));
 
-            // 파란 박스: 윗줄·아랫줄 글자 간격 동일(LEFT 정렬) + 단어 단위 줄바꿈 + 윗줄 오른쪽 빈 여백 최소화
-            const blueBoxWords = String(d.blueBoxText || '').trim().split(/\s+/).filter(Boolean);
-            let blueBoxRatio = 94;
-            let blueBoxSpacing = -2;
-            {
-                const baseCap = 32.4; // W=49324, l/r=340, 15pt 한컴돋움 굵게 기준 1줄 수용 폭
-                let bestScore = -1;
+            // 15pt 한컴돋움 굵게 문단의 균일 장평·자간 자동 맞춤 (LEFT 정렬 + 단어 단위 줄바꿈 + 윗줄 오른쪽 여백 최소화)
+            const fitUniformTwoLine = (fullText, baseCap, initLead = 0.4, defaultR = 94, defaultS = -2) => {
+                const words = String(fullText || '').trim().split(/\s+/).filter(Boolean);
+                let bestR = defaultR, bestS = defaultS, bestScore = -1e9;
                 const candidates = [
-                    { r: 96, s: -1 }, { r: 94, s: -2 }, { r: 92, s: -3 },
-                    { r: 90, s: -4 }, { r: 88, s: -5 }
+                    { r: 94, s: -2 }, { r: 92, s: -3 }, { r: 90, s: -4 },
+                    { r: 88, s: -5 }, { r: 86, s: -6 }, { r: 84, s: -7 }
                 ];
                 for (const cand of candidates) {
                     const scale = (cand.r / 100) * (1 + cand.s / 100);
                     const cap = baseCap / scale;
-                    let cur = 0.4;
+                    let cur = initLead;
                     let lines = 1;
                     let line1Len = 0;
-                    for (const w of blueBoxWords) {
+                    for (const w of words) {
                         const wLen = visualLen(w);
-                        const add = (cur > 0.4 ? 0.4 : 0) + wLen;
+                        const add = (cur > initLead ? 0.4 : 0) + wLen;
                         if (cur + add <= cap) {
                             cur += add;
                         } else {
@@ -29943,14 +29940,22 @@
                     if (lines === 1) line1Len = cur;
                     if (lines > 2) continue;
                     const fillRatio = line1Len / cap;
-                    const score = (fillRatio >= 0.88 && fillRatio <= 0.99 ? 100 : fillRatio * 80) + (cand.r * 0.15);
+                    // 윗줄이 오른쪽 선 가까이(93%~98.5%) 자연스럽게 채워지는 후보를 최우선 선택
+                    const score = (fillRatio <= 0.985 ? fillRatio * 100 : (0.985 - (fillRatio - 0.985) * 4) * 100) + (cand.r * 0.04);
                     if (score > bestScore) {
                         bestScore = score;
-                        blueBoxRatio = cand.r;
-                        blueBoxSpacing = cand.s;
+                        bestR = cand.r;
+                        bestS = cand.s;
                     }
                 }
-            }
+                return { r: bestR, s: bestS };
+            };
+            const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 33.4, 0.4, 94, -2);
+            const blueBoxRatio = blueBoxFit.r;
+            const blueBoxSpacing = blueBoxFit.s;
+            const overviewFit = fitUniformTwoLine(d.overviewText, 32.3, 5.55, 94, -2);
+            const overviewRatio = overviewFit.r;
+            const overviewSpacing = overviewFit.s;
             let titleRatio = 95, titleSpacing = -6;
             if (titleVLen > 23) { titleRatio = 66; titleSpacing = -19; }
             else if (titleVLen > 20) { titleRatio = 74; titleSpacing = -16; }
@@ -30097,9 +30102,9 @@
                   <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="4000" heightRelTo="ABSOLUTE" protect="0"/>
                   <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
                   <hp:outMargin left="0" right="0" top="120" bottom="420"/>
-                  <hp:inMargin left="340" right="340" top="260" bottom="260"/>
+                  <hp:inMargin left="220" right="220" top="260" bottom="260"/>
                   <hp:tr>
-                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 39, 9), 1, 1, { l: 340, r: 340, t: 260, b: 260 })}
+                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 39, 9), 1, 1, { l: 220, r: 220, t: 260, b: 260 })}
                   </hp:tr>
                 </hp:tbl>
               </hp:run>
@@ -30207,7 +30212,7 @@
         )
       : ''}
   ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, 6)}
-  ${para(`ㅇ 개  요 : ${d.overviewText}`, 6, 6)}
+  ${para(`ㅇ 개  요 : ${d.overviewText}`, 40, 6)}
   ${focusBoxTbl}
   ${bldOverviewTbl}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
@@ -30303,7 +30308,7 @@
       ${makeBorderFill(14, N, DOT1, N, N)}
       ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
     </hh:borderFills>
-    <hh:charProperties itemCnt="40">
+    <hh:charProperties itemCnt="41">
       ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
       ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
       ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
@@ -30312,7 +30317,7 @@
       ${makeCharPr(5, 3, 1200, '#000000', false, 90, -8)}
       ${makeCharPr(6, 0, 1500, '#000000', true, 94, -2)}
       ${makeCharPr(7, 2, 1700, '#000000', true, 100, 0)}
-      ${makeCharPr(8, 0, 1200, '#000000', false, 95, -2)}
+      ${makeCharPr(8, 0, 1200, '#000000', false, 85, -10)}
       ${makeCharPr(9, 0, 1300, '#000000', true, 100, 0)}
       ${makeCharPr(10, 0, 1300, '#0000FF', true, 100, 0)}
       ${makeCharPr(11, 0, 1300, '#000000', false, 90, 0)}
@@ -30332,8 +30337,8 @@
       ${makeCharPr(25, 0, 1200, '#000000', false, 90, -4)}
       ${makeCharPr(26, 2, 1600, '#000000', false, 95, -18)}
       ${makeCharPr(27, 0, 1500, '#000000', false, 95, -18)}
-      ${makeCharPr(28, 0, 1200, '#0000FF', true, 95, -2)}
-      ${makeCharPr(29, 0, 1200, '#FF0000', true, 95, -2)}
+      ${makeCharPr(28, 0, 1200, '#0000FF', true, 85, -10)}
+      ${makeCharPr(29, 0, 1200, '#FF0000', true, 85, -10)}
       ${makeCharPr(30, 0, 1500, '#000000', true, 94, -12)}
       ${makeCharPr(31, 0, 1300, '#000000', false, 90, -12)}
       ${makeCharPr(32, 0, 1500, '#000000', true, 94, -4)}
@@ -30344,6 +30349,7 @@
       ${makeCharPr(37, 0, 1300, '#000000', false, 90, -15)}
       ${makeCharPr(38, 0, 1500, '#000000', true, 94, -1)}
       ${makeCharPr(39, 0, 1500, '#000000', true, blueBoxRatio, blueBoxSpacing)}
+      ${makeCharPr(40, 0, 1500, '#000000', true, overviewRatio, overviewSpacing)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
