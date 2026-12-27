@@ -29911,6 +29911,46 @@
                 return len;
             };
             const titleVLen = Math.max(visualLen(d.fullDocTitle), visualLen(`${d.titleMainPrefix} (초진)`));
+
+            // 파란 박스: 윗줄·아랫줄 글자 간격 동일(LEFT 정렬) + 단어 단위 줄바꿈 + 윗줄 오른쪽 빈 여백 최소화
+            const blueBoxWords = String(d.blueBoxText || '').trim().split(/\s+/).filter(Boolean);
+            let blueBoxRatio = 98;
+            let blueBoxSpacing = -2;
+            {
+                const baseCap = 33.2; // W=49324, l/r=340, 13pt 한컴돋움 굵게 기준 1줄 수용 폭
+                let bestScore = -1;
+                const candidates = [
+                    { r: 100, s: 0 }, { r: 98, s: -2 }, { r: 96, s: -3 },
+                    { r: 95, s: -4 }, { r: 93, s: -5 }, { r: 91, s: -6 }
+                ];
+                for (const cand of candidates) {
+                    const scale = (cand.r / 100) * (1 + cand.s / 100);
+                    const cap = baseCap / scale;
+                    let cur = 0.4;
+                    let lines = 1;
+                    let line1Len = 0;
+                    for (const w of blueBoxWords) {
+                        const wLen = visualLen(w);
+                        const add = (cur > 0.4 ? 0.4 : 0) + wLen;
+                        if (cur + add <= cap) {
+                            cur += add;
+                        } else {
+                            if (lines === 1) line1Len = cur;
+                            lines++;
+                            cur = wLen;
+                        }
+                    }
+                    if (lines === 1) line1Len = cur;
+                    if (lines > 2) continue;
+                    const fillRatio = line1Len / cap;
+                    const score = (fillRatio >= 0.88 && fillRatio <= 0.99 ? 100 : fillRatio * 80) + (cand.r * 0.15);
+                    if (score > bestScore) {
+                        bestScore = score;
+                        blueBoxRatio = cand.r;
+                        blueBoxSpacing = cand.s;
+                    }
+                }
+            }
             let titleRatio = 95, titleSpacing = -6;
             if (titleVLen > 23) { titleRatio = 66; titleSpacing = -19; }
             else if (titleVLen > 20) { titleRatio = 74; titleSpacing = -16; }
@@ -30059,7 +30099,7 @@
                   <hp:outMargin left="0" right="0" top="120" bottom="280"/>
                   <hp:inMargin left="340" right="340" top="260" bottom="260"/>
                   <hp:tr>
-                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 6, 9), 1, 1, { l: 340, r: 340, t: 260, b: 260 })}
+                    ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 39, 9), 1, 1, { l: 340, r: 340, t: 260, b: 260 })}
                   </hp:tr>
                 </hp:tbl>
               </hp:run>
@@ -30263,7 +30303,7 @@
       ${makeBorderFill(14, N, DOT1, N, N)}
       ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
     </hh:borderFills>
-    <hh:charProperties itemCnt="39">
+    <hh:charProperties itemCnt="40">
       ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
       ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
       ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
@@ -30303,6 +30343,7 @@
       ${makeCharPr(36, 0, 1500, '#000000', true, 94, -15)}
       ${makeCharPr(37, 0, 1300, '#000000', false, 90, -15)}
       ${makeCharPr(38, 0, 1500, '#000000', true, 94, -1)}
+      ${makeCharPr(39, 0, 1300, '#000000', true, blueBoxRatio, blueBoxSpacing)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
@@ -30319,10 +30360,10 @@
       ${makeParaPr(3, 'LEFT', 0, 320, 160, 168, 0)}
       ${makeParaPr(4, 'LEFT', 480, 40, 150, 168, 0)}
       ${makeParaPr(5, 'LEFT', 1000, 0, 80, 135, 0)}
-      ${makeParaPr(6, 'JUSTIFY', 480, 40, 150, 168, -7960)}
+      ${makeParaPr(6, 'LEFT', 480, 40, 150, 168, -7960)}
       ${makeParaPr(7, 'LEFT', 0, 160, 80, 138, 0)}
       ${makeParaPr(8, 'LEFT', 480, 0, 70, 138, 0)}
-      ${makeParaPr(9, 'JUSTIFY', 0, 0, 60, 145, 0)}
+      ${makeParaPr(9, 'LEFT', 0, 0, 60, 145, 0)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
