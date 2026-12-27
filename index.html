@@ -30829,6 +30829,44 @@
             let spRatio = Math.max(68, bldRatio - 5), spSpacing = bldSpacing;
             if (spLineVLen > 26) { spRatio = Math.min(spRatio, 72); spSpacing = Math.min(spSpacing, -16); }
 
+            // 산불 < OO산 개요 > 값 및 관리주체 1줄 자동 맞춤 장평·자간 계산
+            const activeTabForMtn = (typeof tabs !== 'undefined' && typeof activeTabId !== 'undefined')
+                ? tabs.find(t => t.id === activeTabId)
+                : null;
+            const savedMtnMeta = (activeTabForMtn && activeTabForMtn.data && activeTabForMtn.data.mountainMeta) || null;
+            const useSavedMtn = !!(savedMtnMeta && (!d.wildfireMtnName || d.wildfireMtnName === 'OO산' || savedMtnMeta.name === d.wildfireMtnName));
+            const useLiveMtnInputs = (typeof currentBldOverviewMode !== 'undefined' && currentBldOverviewMode === 'mountain' && bldIncludeCheck && bldIncludeCheck.checked);
+            const liveHigh = useLiveMtnInputs ? bldStructureInput.value.trim() : '';
+            const liveAdmin = useLiveMtnInputs ? bldFloorsInput.value.trim() : '';
+            const liveArea = useLiveMtnInputs ? bldAreaInput.value.trim() : '';
+            const liveAdj = useLiveMtnInputs ? bldAprDateInput.value.trim() : '';
+            const mtnHighLine = (liveHigh && liveHigh !== '-') ? liveHigh : ((useSavedMtn && savedMtnMeta.high) ? savedMtnMeta.high : '000m');
+            const mtnAdminLine = (liveAdmin && liveAdmin !== '-') ? liveAdmin : ((useSavedMtn && savedMtnMeta.admin) ? savedMtnMeta.admin : '');
+            const mtnAreaLine = (liveArea && liveArea !== '-') ? liveArea : ((useSavedMtn && savedMtnMeta.area) ? savedMtnMeta.area : '00,000㎡');
+            const mtnAdjLine = (liveAdj && liveAdj !== '-') ? liveAdj : ((useSavedMtn && savedMtnMeta.adjacent) ? savedMtnMeta.adjacent : 'OO구, OO구');
+
+            let mtnAdminRatio = bldRatio, mtnAdminSpacing = bldSpacing;
+            if (d.isWildfire && mtnAdminLine) {
+                const adminVLen = visualLen(mtnAdminLine);
+                const maxOneLineEm = 12.1; // BLD_TEXT_W(23884) - margins(160) - '‧ 관리주체 : '(~7500) => ~16200 HWPUNIT / 1300
+                if (adminVLen > maxOneLineEm) {
+                    const targetScale = maxOneLineEm / adminVLen;
+                    const steps = [
+                        { r: 88, s: -4 }, { r: 86, s: -6 }, { r: 84, s: -8 },
+                        { r: 82, s: -10 }, { r: 80, s: -12 }, { r: 78, s: -14 },
+                        { r: 76, s: -15 }, { r: 73, s: -17 }, { r: 70, s: -18 }, { r: 66, s: -20 }
+                    ];
+                    mtnAdminRatio = 66; mtnAdminSpacing = -20;
+                    for (const st of steps) {
+                        if ((st.r / 100) * (1 + st.s / 100) <= targetScale) {
+                            mtnAdminRatio = st.r;
+                            mtnAdminSpacing = st.s;
+                            break;
+                        }
+                    }
+                }
+            }
+
 
 
             // 원본 PAGE_DEF: A4(59528 x 84188), left=5102, right=5102, top=3600, bottom=3600 => 본문 폭 W = 49324
@@ -30991,26 +31029,12 @@
             const INNER_W = W - 440;
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
-            const activeTabForMtn = (typeof tabs !== 'undefined' && typeof activeTabId !== 'undefined')
-                ? tabs.find(t => t.id === activeTabId)
-                : null;
-            const savedMtnMeta = (activeTabForMtn && activeTabForMtn.data && activeTabForMtn.data.mountainMeta) || null;
-            const useSavedMtn = !!(savedMtnMeta && (!d.wildfireMtnName || d.wildfireMtnName === 'OO산' || savedMtnMeta.name === d.wildfireMtnName));
-            const useLiveMtnInputs = (typeof currentBldOverviewMode !== 'undefined' && currentBldOverviewMode === 'mountain' && bldIncludeCheck && bldIncludeCheck.checked);
-            const liveHigh = useLiveMtnInputs ? bldStructureInput.value.trim() : '';
-            const liveAdmin = useLiveMtnInputs ? bldFloorsInput.value.trim() : '';
-            const liveArea = useLiveMtnInputs ? bldAreaInput.value.trim() : '';
-            const liveAdj = useLiveMtnInputs ? bldAprDateInput.value.trim() : '';
-            const mtnHighLine = (liveHigh && liveHigh !== '-') ? liveHigh : ((useSavedMtn && savedMtnMeta.high) ? savedMtnMeta.high : '000m');
-            const mtnAdminLine = (liveAdmin && liveAdmin !== '-') ? liveAdmin : ((useSavedMtn && savedMtnMeta.admin) ? savedMtnMeta.admin : '');
-            const mtnAreaLine = (liveArea && liveArea !== '-') ? liveArea : ((useSavedMtn && savedMtnMeta.area) ? savedMtnMeta.area : '00,000㎡');
-            const mtnAdjLine = (liveAdj && liveAdj !== '-') ? liveAdj : ((useSavedMtn && savedMtnMeta.adjacent) ? savedMtnMeta.adjacent : 'OO구, OO구');
             const bldTextRows = d.isWildfire
                 ? [
                     para(`‧ 높    이 : ${mtnHighLine}`, 20, 0),
-                    para(`‧ 관리주체 : ${mtnAdminLine}`, 20, 0),
+                    multiRunPara([{ c: 20, t: '‧ 관리주체 : ' }, { c: 42, t: mtnAdminLine }], 0),
                     para(`‧ 면    적 : ${mtnAreaLine}`, 20, 0),
-                    para(`‧ 인접관할 : ${mtnAdjLine}`, 20, 0)
+                    para(`‧ 인접관할 : ${mtnAdjLine}`, 20, 12)
                 ]
                 : [
                     para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
@@ -31181,7 +31205,7 @@
       ${makeBorderFill(14, N, DOT1, N, N)}
       ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
     </hh:borderFills>
-    <hh:charProperties itemCnt="42">
+    <hh:charProperties itemCnt="43">
       ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
       ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
       ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
@@ -31224,6 +31248,7 @@
       ${makeCharPr(39, 0, 1500, '#000000', true, blueBoxRatio, blueBoxSpacing)}
       ${makeCharPr(40, 0, 1500, '#000000', true, overviewRatio, overviewSpacing)}
       ${makeCharPr(41, 2, 1600, '#000000', false, 95, 0, true)}
+      ${makeCharPr(42, 0, 1300, '#000000', false, mtnAdminRatio, mtnAdminSpacing)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
