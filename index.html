@@ -29798,12 +29798,29 @@
             } else if (issueStageOverride === '긴급지원단') {
                 issueTarget = '긴급지원단을 발령하여';
             }
+            const nonMountainSanRe = /^(?:생산|자산|부동산|수산|축산|농산|물산|전산|탄산|확산|해산|파산|도산|부산|울산|용산)$/;
+            const extractMountainName = (txt) => {
+                if (!txt) return '';
+                const matches = String(txt).matchAll(/(?:^|[\s,(])([가-힣]{1,6}산)(?=[\s,.)]|$|에서|인근|부근|일대|정상|등산로|자락)/g);
+                for (const m of matches) {
+                    if (m[1] && !nonMountainSanRe.test(m[1])) return m[1];
+                }
+                return '';
+            };
+            const titleMtnName = extractMountainName(titleLoc);
+            const sec1MtnName = /산불/.test(sec1TextForStage) ? extractMountainName(sec1TextForStage) : '';
+            const wildfireMtnName = titleMtnName || sec1MtnName || 'OO산';
+            const isWildfire = !isRescue && (Boolean(titleMtnName) || /산불/.test(titleLoc) || /산불/.test(sec1TextForStage));
             const blueBoxText = isRescue
                 ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
-                : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`;
+                : (isWildfire
+                    ? ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
+                    : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`);
             const overviewText = isRescue
                 ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
-                : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`;
+                : (isWildfire
+                    ? `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지에 총력 대응한 사고임`
+                    : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`);
 
             if (timelineRaw.length > 0) {
                 const anchor = timelineRaw[0].mins;
@@ -29857,6 +29874,8 @@
 
             return {
                 isRescue,
+                isWildfire,
+                wildfireMtnName,
                 isResponseStage,
                 titleMainPrefix,
                 titleStepSuffix,
@@ -29969,7 +29988,8 @@
                 (d.spStatus && !String(d.spStatus).includes('확인필요')) ? visualLen(`ㅇ S/P 여부 : ${d.spStatus}`) : 0
             );
             let bldRatio = 90, bldSpacing = -4;
-            if (bldMaxVLen > 26) { bldRatio = 74; bldSpacing = -16; }
+            if (d.isWildfire) { bldRatio = 90; bldSpacing = -2; }
+            else if (bldMaxVLen > 26) { bldRatio = 74; bldSpacing = -16; }
             else if (bldMaxVLen > 22) { bldRatio = 80; bldSpacing = -12; }
             else if (bldMaxVLen > 18) { bldRatio = 86; bldSpacing = -8; }
 
@@ -30123,8 +30143,8 @@
                   <hp:tr>
                     ${makeCell(0, 0, W, 2050, 4,
                         multiRunPara([
-                            { c: 9, t: '☞ 중점대응 : ' },
-                            { c: 10, t: d.isRescue ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선' : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파' }
+                            { c: 9, t: ' \uF0DC 중점대응 : ' },
+                            { c: 10, t: d.isRescue ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선' : (d.isWildfire ? '① 신속한 화재진압 및 연소확대 방지  ② 용수 공급 체계 구축' : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파') }
                         ], 0),
                         1, 1, { l: 283, r: 283, t: 141, b: 141 }
                     )}
@@ -30139,13 +30159,20 @@
             const INNER_W = W - 440;
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
-            const bldTextRows = [
-                para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
-                para(`‧ 구    조 : ${d.bldStructLine}`, 20, 0),
-                para(`‧ 연 면 적 : ${d.bldArea}`, 20, 0),
-                para(`‧ 사용승인 : ${d.bldApr}`, 20, 0)
-            ];
-            if (d.spStatus && !String(d.spStatus).includes('확인필요')) {
+            const bldTextRows = d.isWildfire
+                ? [
+                    para('‧ 높    이 : 000m', 20, 0),
+                    para('‧ 관리주체 : ', 20, 0),
+                    para('‧ 면    적 : 00,000㎡', 20, 0),
+                    para('‧ 인접관할 : OO구, OO구', 20, 0)
+                ]
+                : [
+                    para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
+                    para(`‧ 구    조 : ${d.bldStructLine}`, 20, 0),
+                    para(`‧ 연 면 적 : ${d.bldArea}`, 20, 0),
+                    para(`‧ 사용승인 : ${d.bldApr}`, 20, 0)
+                ];
+            if (!d.isWildfire && d.spStatus && !String(d.spStatus).includes('확인필요')) {
                 bldTextRows.push(para(`※ S/P 여부 : ${d.spStatus}`, 21, 0));
             }
             const bldTextParas = bldTextRows.join('');
@@ -30160,7 +30187,7 @@
                   <hp:inMargin left="0" right="0" top="0" bottom="0"/>
                   <hp:tr>
                     ${makeCell(0, 0, BLD_TEXT_W, 8200, 1, bldTextParas, 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
-                    ${makeCell(1, 0, BLD_PHOTO_W, 8200, 1, para('건물사진', 12, 2), 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
+                    ${makeCell(1, 0, BLD_PHOTO_W, 8200, 1, para(d.isWildfire ? '현장사진' : '건물사진', 12, 2), 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
                     ${makeCell(2, 0, INNER_W - BLD_TEXT_W - BLD_PHOTO_W, 8200, 1, para('현장사진', 12, 2), 1, 1, { l: 80, r: 80, t: 80, b: 80 })}
                   </hp:tr>
                 </hp:tbl>
@@ -30177,7 +30204,7 @@
                   <hp:inMargin left="0" right="0" top="0" bottom="0"/>
                   <hp:tr>
                     ${makeCell(0, 0, BLD_SIDE_W, 750, 12, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
-                    ${makeCell(1, 0, BLD_TITLE_W, 1500, 1, para('< 건물 개요 >', 6, 2), 1, 2, { l: 40, r: 40, t: 0, b: 0 })}
+                    ${makeCell(1, 0, BLD_TITLE_W, 1500, 1, para(d.isWildfire ? `< ${d.wildfireMtnName} 개요 >` : '< 건물 개요 >', 6, 2), 1, 2, { l: 40, r: 40, t: 0, b: 0 })}
                     ${makeCell(2, 0, BLD_SIDE_W, 750, 12, para('', 0, 0), 1, 1, { l: 0, r: 0, t: 0, b: 0 })}
                   </hp:tr>
                   <hp:tr>
@@ -30196,14 +30223,14 @@
   ${secretBoxTbl}
   ${headerTbl}
   ${blueBoxTbl}
-  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '발생개요' }], 7)}
+  ${d.isWildfire ? `<hp:p paraPrIDRef="7" styleIDRef="0"><hp:run charPrIDRef="0"><hp:tbl id="1008" zOrder="6" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="2" cellSpacing="0" borderFillIDRef="1" noAdjust="0"><hp:sz width="${W}" widthRelTo="ABSOLUTE" height="1550" heightRelTo="ABSOLUTE" protect="0"/><hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/><hp:outMargin left="0" right="0" top="0" bottom="0"/><hp:inMargin left="0" right="0" top="0" bottom="0"/><hp:tr>${makeCell(0, 0, W - 30646, 1550, 1, multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '발생개요' }], 0), 1, 1, { l: 0, r: 80, t: 0, b: 0 })}${makeCell(1, 0, 30646, 1550, 6, para('※ 기상 상황 : 00풍 0m/s, 온도 00℃, 습도 00%, 일몰시간 00:00', 18, 2), 1, 1, { l: 100, r: 100, t: 60, b: 60 })}</hp:tr></hp:tbl></hp:run></hp:p>` : multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '발생개요' }], 7)}
   ${d.dateTimeEndTime
       ? `<hp:p paraPrIDRef="8" styleIDRef="0"><hp:run charPrIDRef="6"><hp:t>${esc(`ㅇ 일  시 : ${d.dateTimePrefix} `)}</hp:t><hp:dutmal posType="TOP" szRatio="50" option="0" styleIDRef="0" align="CENTER"><hp:mainText>${esc(d.dateTimeEndTime)}</hp:mainText><hp:subText>${esc(d.dateTimeEndLabel || '완진')}</hp:subText></hp:dutmal></hp:run>${d.dateTimeDuration ? `<hp:run charPrIDRef="10"><hp:t>${esc(d.dateTimeDuration)}</hp:t></hp:run>` : ''}</hp:p>`
       : para(`ㅇ 일  시 : ${d.dateTimePrefix}`, 6, 8)}
   ${(Array.isArray(d.timelineSegments) && d.timelineSegments.length > 0)
       ? multiRunPara(
           d.timelineSegments.reduce((acc, seg, idx) => {
-              acc.push({ c: 8, t: idx === 0 ? '‧ ' : ', ' });
+              acc.push({ c: 8, t: idx === 0 ? ' ‧ ' : ', ' });
               acc.push({ c: (seg.kind === 'blue' || seg.kind === 'chojin') ? 28 : ((seg.kind === 'red' || seg.kind === 'wanjin') ? 29 : 8), t: seg.text });
               return acc;
           }, []),
@@ -30214,13 +30241,13 @@
   ${multiRunPara([{ c: 6, t: 'ㅇ 개  요 : ' }, { c: 40, t: d.overviewText }], 6)}
   ${focusBoxTbl}
   ${bldOverviewTbl}
-  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
+  ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해' }, { c: 41, t: '*' }, { c: 13, t: ' - 확인중 / 재산피해' }, { c: 41, t: '**' }, { c: 13, t: ' - 조사중' }], 3)}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '동원현황 : ' }, { c: 26, t: d.mobMain }, { c: 27, t: d.mobDetail }], 3)}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '주요 조치사항' }], 3)}
   ${multiRunPara([{ c: 6, t: 'ㅇ (지휘통제) ' }, { c: 32, t: `${d.stationShort} 긴급구조현장지휘대 현장지휘 및 본부 현장지휘팀 지원` }], 4)}
   ${multiRunPara([{ c: 6, t: 'ㅇ (상황전파) ' }, { c: 30, t: '선착대 도착 시 상황전파 및 다수 기관 통합 대응' }, { c: 31, t: '(市, 경찰, 구청 등)' }], 4)}
-  ${multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: d.isRescue ? ' 투입 인명탐색 및 구조 실시' : ' 투입 화재진압 및 인명구조 실시' }], 4)}
-  ${para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 응급의료 제공', 6, 4)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: d.isRescue ? ' 투입 인명탐색 및 구조 실시' : (d.isWildfire ? ' 투입 화재진압 및 드론운영 실시' : ' 투입 화재진압 및 인명구조 실시') }], 4)}
+  ${d.isWildfire ? multiRunPara([{ c: 6, t: 'ㅇ (자원관리) ' }, { c: 32, t: '다수기관 대규모 자원 효율적 관리 위한 자원대기소 운영' }], 4) : para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 응급의료 제공', 6, 4)}
   ${multiRunPara([{ c: 6, t: 'ㅇ (현장통제) ' }, { c: 38, t: '2차 피해 방지를 위한 현장통제 및 주변 교통통제' }], 4)}
 </hs:sec>`;
 
@@ -30234,7 +30261,7 @@
         <hh:font id="4" face="맑은 고딕" type="TTF" isEmbedded="0"/>
       </hh:fontface>`;
 
-            const makeCharPr = (id, fontId, height, textColor, bold = false, ratio = 100, spacing = 0) => `
+            const makeCharPr = (id, fontId, height, textColor, bold = false, ratio = 100, spacing = 0, supscript = false) => `
       <hh:charPr id="${id}" height="${height}" textColor="${textColor}" shadeColor="none" useFontSpace="0" useKerning="0" symMark="NONE" borderFillIDRef="2">
         <hh:fontRef hangul="${fontId}" latin="${fontId}" hanja="${fontId}" japanese="${fontId}" other="${fontId}" symbol="${fontId}" user="${fontId}"/>
         <hh:ratio hangul="${ratio}" latin="${ratio}" hanja="${ratio}" japanese="${ratio}" other="${ratio}" symbol="${ratio}" user="${ratio}"/>
@@ -30242,6 +30269,7 @@
         <hh:relSz hangul="100" latin="100" hanja="100" japanese="100" other="100" symbol="100" user="100"/>
         <hh:offset hangul="0" latin="0" hanja="0" japanese="0" other="0" symbol="0" user="0"/>
         ${bold ? '<hh:bold/>' : ''}
+        ${supscript ? '<hh:supscript/>' : ''}
         <hh:underline type="NONE" shape="SOLID" color="#000000"/>
         <hh:strikeout shape="NONE" color="#000000"/>
         <hh:outline type="NONE"/>
@@ -30307,7 +30335,7 @@
       ${makeBorderFill(14, N, DOT1, N, N)}
       ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
     </hh:borderFills>
-    <hh:charProperties itemCnt="41">
+    <hh:charProperties itemCnt="42">
       ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
       ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
       ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
@@ -30349,6 +30377,7 @@
       ${makeCharPr(38, 0, 1500, '#000000', true, 94, -1)}
       ${makeCharPr(39, 0, 1500, '#000000', true, blueBoxRatio, blueBoxSpacing)}
       ${makeCharPr(40, 0, 1500, '#000000', true, overviewRatio, overviewSpacing)}
+      ${makeCharPr(41, 2, 1600, '#000000', false, 95, 0, true)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
@@ -30358,7 +30387,7 @@
         <hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead>
       </hh:numbering>
     </hh:numberings>
-    <hh:paraProperties itemCnt="12">
+    <hh:paraProperties itemCnt="13">
       ${makeParaPr(0, 'LEFT', 0, 0, 60, 138, 0)}
       ${makeParaPr(1, 'RIGHT', 0, 0, 60, 130, 0)}
       ${makeParaPr(2, 'CENTER', 0, 0, 60, 128, 0)}
@@ -30371,6 +30400,7 @@
       ${makeParaPr(9, 'LEFT', 0, 0, 60, 145, 0)}
       ${makeParaPr(10, 'CENTER', 0, 0, 0, 108, 0)}
       ${makeParaPr(11, 'CENTER', 0, 0, 0, 120, 0)}
+      ${makeParaPr(12, 'LEFT', 0, 0, 60, 138, -6800)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
