@@ -30723,25 +30723,43 @@
             const wildfireMtnName = titleMtnName || sec1MtnName || 'OO산';
             const isWildfire = !isRescue && (Boolean(titleMtnName) || /산불/.test(titleLoc) || /산불/.test(sec1TextForStage));
             const isGasLeak = isRescue && /(?:가스|누출|방출)/.test(titleLoc);
-            const gasPlacePrefix = isGasLeak
-                ? (titleLoc
-                    .replace(/(?:(?:암모니아|염소|황산|질산|불산|LPG|LNG|도시가스|유독물|화학물질|유해화학물질|가스)\s*)?(?:누출|방출)(?:\s*사고)?/gi, '')
-                    .replace(/\s*가스\s*/g, ' ')
-                    .replace(/\s{2,}/g, ' ')
-                    .trim() || subjectPrefix)
-                : subjectPrefix;
+            const placeWordRe = /(?:구|동|로|길|가|아파트|아파트\([^)]+\)|건축물|공장|창고|상가|주택|빌딩|타워|센터|병원|학교|시장|역|터널|교량|지하차도|시설|단지|오피스텔|모텔|호텔|백화점|마트|주유소|충전소|발전소|변전소|주차장|공사장|작업장|연구소|실험실)$/;
+            let gasPlacePrefix = subjectPrefix;
+            let gasSubstance = 'OOO';
+            if (isGasLeak) {
+                const bodyBeforeAction = titleLoc
+                    .replace(/\s*(?:누출|방출)(?:\s*사고)?$/i, '')
+                    .replace(/\s*사고$/i, '')
+                    .trim();
+                const tokens = bodyBeforeAction.split(/\s+/).filter(Boolean);
+                if (tokens.length >= 2) {
+                    const lastTok = tokens[tokens.length - 1];
+                    const prevTok = tokens[tokens.length - 2];
+                    if (lastTok === '가스' && tokens.length >= 3 && !placeWordRe.test(prevTok)) {
+                        gasSubstance = `${prevTok} ${lastTok}`;
+                        gasPlacePrefix = tokens.slice(0, -2).join(' ') || subjectPrefix;
+                    } else if (!placeWordRe.test(lastTok)) {
+                        gasSubstance = lastTok;
+                        gasPlacePrefix = tokens.slice(0, -1).join(' ') || subjectPrefix;
+                    } else {
+                        gasPlacePrefix = bodyBeforeAction || subjectPrefix;
+                    }
+                } else {
+                    gasPlacePrefix = bodyBeforeAction || subjectPrefix;
+                }
+            }
             const gasActionLabel = (/방출/.test(titleLoc) && !/누출/.test(titleLoc))
                 ? '방출'
                 : ((/누출/.test(titleLoc) && !/방출/.test(titleLoc)) ? '누출' : '누출(방출)');
             const blueBoxText = isGasLeak
-                ? ` ${gasPlacePrefix}에서 OOO ${gasActionLabel}이 발생함에 따라, 다수 인명피해 방지를 위하여 대피유도 및 안전조치에 총력 대응한 사고임`
+                ? ` ${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생함에 따라, 다수 인명피해 방지를 위하여 대피유도 및 안전조치에 총력 대응한 사고임`
                 : (isRescue
                     ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
                     : (isWildfire
                         ? ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
                         : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`));
             const overviewText = isGasLeak
-                ? `${gasPlacePrefix}에서 OOO ${gasActionLabel}이 발생, 가스 누출 차단 및 주변 안전조치 등 대응한 사고임`
+                ? `${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생, 가스 누출 차단 및 주변 안전조치 등 대응한 사고임`
                 : (isRescue
                     ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
                     : (isWildfire
@@ -30801,6 +30819,7 @@
             return {
                 isRescue,
                 isGasLeak,
+                gasSubstance,
                 isWildfire,
                 wildfireMtnName,
                 isResponseStage,
@@ -31133,7 +31152,7 @@
             const focusInnerXml = multiRunPara([
                 { c: 9, t: ' \uF0DC 중점대응 : ' },
                 { c: 43, t: focusText }
-            ], 0) + (d.isGasLeak ? para('    ※ OOO 노출 허용농도 : OOO', 44, 0) : '');
+            ], 0) + (d.isGasLeak ? para(`    ※ ${d.gasSubstance || 'OOO'} 노출 허용농도 : OOO`, 44, 0) : '');
             const focusBoxTbl = `
             <hp:p paraPrIDRef="0" styleIDRef="0">
               <hp:run charPrIDRef="0">
@@ -31170,8 +31189,8 @@
                         para(`‧ 구    조 : ${d.bldStructLine}`, 20, 0),
                         para(`‧ 연 면 적 : ${d.bldArea} / 사용승인 : ${d.bldApr}`, 20, 0),
                         para('‧ 관리주체 : OOO', 20, 0),
-                        para('※ 사고장소(OOO): 0/0층, 면적 00㎡', 45, 0),
-                        para('※ OOO 저장탱크: 00kg', 46, 0)
+                        para(' ※사고장소(OOO): 0/0층, 면적 00㎡', 45, 0),
+                        para(` ※${d.gasSubstance || 'OOO'} 저장탱크: 00kg`, 46, 0)
                     ]
                     : [
                         para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
@@ -31244,9 +31263,9 @@
           5
         )
       : ''}
-  ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, 6)}
-  ${multiRunPara([{ c: 6, t: 'ㅇ 개  요 : ' }, { c: 40, t: d.overviewText }], 6)}
-  ${d.isGasLeak ? para('ㅇ 원  인 : 조사중', 6, 6) : ''}
+  ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, d.isGasLeak ? 15 : 6)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ 개  요 : ' }, { c: 40, t: d.overviewText }], d.isGasLeak ? 15 : 6)}
+  ${d.isGasLeak ? para('ㅇ 원  인 : 조사중', 6, 15) : ''}
   ${focusBoxTbl}
   ${bldOverviewTbl}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해' }, { c: 41, t: '*' }, { c: 13, t: ' - 확인중 / 재산피해' }, { c: 41, t: '**' }, { c: 13, t: ' - 조사중' }], 3)}
@@ -31256,7 +31275,7 @@
   ${multiRunPara([{ c: 6, t: 'ㅇ (상황전파) ' }, { c: 30, t: '선착대 도착 시 상황전파 및 다수 기관 통합 대응' }, { c: 31, t: '(市, 경찰, 구청 등)' }], 4)}
   ${d.isGasLeak
       ? multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: ' 투입 대피유도 및 가스측정' }], 14)
-        + para('⤷ OOO 측정(초기 누출장소 주변 000ppm), 진압대 주변 미분무 희석 방수', 47, 13)
+        + para(`⤷ ${d.gasSubstance || 'OOO'} 측정(초기 누출장소 주변 000ppm), 진압대 주변 미분무 희석 방수`, 47, 13)
       : multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: d.isRescue ? ' 투입 인명탐색 및 구조 실시' : (d.isWildfire ? ' 투입 화재진압 및 드론운영 실시' : ' 투입 화재진압 및 인명구조 실시') }], 4)}
   ${d.isWildfire ? multiRunPara([{ c: 6, t: 'ㅇ (자원관리) ' }, { c: 32, t: '다수기관 대규모 자원 효율적 관리 위한 자원대기소 운영' }], 4) : para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 응급의료 제공', 6, 4)}
   ${d.isGasLeak
@@ -31407,7 +31426,7 @@
         <hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead>
       </hh:numbering>
     </hh:numberings>
-    <hh:paraProperties itemCnt="15">
+    <hh:paraProperties itemCnt="16">
       ${makeParaPr(0, 'LEFT', 0, 0, 60, 138, 0)}
       ${makeParaPr(1, 'RIGHT', 0, 0, 60, 130, 0)}
       ${makeParaPr(2, 'CENTER', 0, 0, 60, 128, 0)}
@@ -31423,6 +31442,7 @@
       ${makeParaPr(12, 'LEFT', 0, 0, 60, 138, -7050)}
       ${makeParaPr(13, 'LEFT', 1350, 0, 120, 145, 0)}
       ${makeParaPr(14, 'LEFT', 480, 40, 30, 155, 0)}
+      ${makeParaPr(15, 'LEFT', 480, 20, 60, 138, -7960)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
