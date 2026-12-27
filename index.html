@@ -30782,7 +30782,7 @@
                 let bestR = defaultR, bestS = defaultS, bestScore = -1e9;
                 const candidates = [
                     { r: 94, s: -2 }, { r: 92, s: -3 }, { r: 90, s: -4 },
-                    { r: 88, s: -5 }, { r: 86, s: -6 }, { r: 84, s: -7 }
+                    { r: 88, s: -5 }, { r: 86, s: -6 }, { r: 84, s: -7 }, { r: 82, s: -8 }
                 ];
                 for (const cand of candidates) {
                     const scale = (cand.r / 100) * (1 + cand.s / 100);
@@ -30816,9 +30816,33 @@
             const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 31.2, 0.4, 94, -2, 0.97);
             const blueBoxRatio = blueBoxFit.r;
             const blueBoxSpacing = blueBoxFit.s;
-            const overviewFit = fitUniformTwoLine(d.overviewText, 32.3, 5.55, 94, -2, 0.985);
+            const overviewFit = fitUniformTwoLine(d.overviewText, 31.1, 5.55, 94, -2, 0.98);
             const overviewRatio = overviewFit.r;
             const overviewSpacing = overviewFit.s;
+            const focusText = d.isRescue
+                ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선'
+                : (d.isWildfire
+                    ? '① 신속한 화재진압 및 연소확대 방지  ② 용수 공급 체계 구축'
+                    : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파');
+            let focusVLen = 0;
+            for (const ch of focusText) focusVLen += (/[가-힣①-⑮]/.test(ch)) ? 1.0 : 0.50;
+            let focusRatio = 100, focusSpacing = 0;
+            if (focusVLen > 27.6) {
+                const fTarget = 27.6 / focusVLen;
+                const fSteps = [
+                    { r: 100, s: -3 }, { r: 98, s: -4 }, { r: 96, s: -5 },
+                    { r: 94, s: -6 }, { r: 92, s: -8 }, { r: 88, s: -10 }
+                ];
+                focusRatio = 88; focusSpacing = -10;
+                for (const st of fSteps) {
+                    if ((st.r / 100) * (1 + st.s / 100) <= fTarget) {
+                        focusRatio = st.r;
+                        focusSpacing = st.s;
+                        break;
+                    }
+                }
+            }
+
             let titleRatio = 95, titleSpacing = -6;
             if (titleVLen > 23) { titleRatio = 66; titleSpacing = -19; }
             else if (titleVLen > 20) { titleRatio = 74; titleSpacing = -16; }
@@ -31027,7 +31051,7 @@
                     ${makeCell(0, 0, W, 2050, 4,
                         multiRunPara([
                             { c: 9, t: ' \uF0DC 중점대응 : ' },
-                            { c: 10, t: d.isRescue ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선' : (d.isWildfire ? '① 신속한 화재진압 및 연소확대 방지  ② 용수 공급 체계 구축' : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파') }
+                            { c: 43, t: focusText }
                         ], 0),
                         1, 1, { l: 283, r: 283, t: 141, b: 141 }
                     )}
@@ -31218,7 +31242,7 @@
       ${makeBorderFill(14, N, DOT1, N, N)}
       ${makeBorderFill(15, DOT1, DOT1, N, DOT1)}
     </hh:borderFills>
-    <hh:charProperties itemCnt="43">
+    <hh:charProperties itemCnt="44">
       ${makeCharPr(0, 0, 1000, '#000000', false, 100, 0)}
       ${makeCharPr(1, 1, 1500, '#FF0000', false, 100, 0)}
       ${makeCharPr(2, 1, 2400, '#000000', false, titleRatio, titleSpacing)}
@@ -31262,6 +31286,7 @@
       ${makeCharPr(40, 0, 1500, '#000000', true, overviewRatio, overviewSpacing)}
       ${makeCharPr(41, 2, 1600, '#000000', false, 95, 0, true)}
       ${makeCharPr(42, 0, 1300, '#000000', false, mtnAdminRatio, mtnAdminSpacing)}
+      ${makeCharPr(43, 0, 1300, '#0000FF', true, focusRatio, focusSpacing)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
