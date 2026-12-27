@@ -2068,6 +2068,70 @@
             color: #ffffff;
             border-color: #0369a1;
         }
+        .fac-match-item-btn.is-active .fac-match-sub,
+        .fac-match-item-btn:hover .fac-match-sub {
+            color: rgba(255, 255, 255, 0.92) !important;
+        }
+        .fac-match-item-btn.is-mountain-btn {
+            border-color: #6ee7b7;
+            color: #065f46;
+        }
+        .fac-match-item-btn.is-mountain-btn:hover,
+        .fac-match-item-btn.is-mountain-btn.is-active {
+            background: #059669;
+            color: #ffffff;
+            border-color: #047857;
+        }
+        .fac-match-item-btn.is-mountain-btn:hover .fac-mtn-badge,
+        .fac-match-item-btn.is-mountain-btn.is-active .fac-mtn-badge {
+            background: rgba(255, 255, 255, 0.22) !important;
+        }
+        .fac-match-split-wrap {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            width: 100%;
+            align-items: start;
+        }
+        .fac-match-split-col {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid #bae6fd;
+            border-radius: 10px;
+            padding: 8px;
+        }
+        .fac-match-split-col.is-mountain {
+            border-color: #a7f3d0;
+            background: rgba(236, 253, 245, 0.88);
+        }
+        .fac-match-split-title {
+            font-size: 11.5px;
+            font-weight: 900;
+            color: #0369a1;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding-bottom: 4px;
+            border-bottom: 1px dashed #bae6fd;
+        }
+        .fac-match-split-col.is-mountain .fac-match-split-title {
+            color: #047857;
+            border-bottom-color: #a7f3d0;
+        }
+        .fac-match-split-col .fac-match-item-btn {
+            width: 100%;
+            text-align: left;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 4px;
+            padding: 6px 8px;
+            font-size: 12px;
+            line-height: 1.35;
+        }
         .fac-stat-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -2860,15 +2924,15 @@
                     </div>
                     <input type="text" id="eventAddrInput" placeholder="마포구 월드컵로 207, 31동 502호" autocomplete="off">
                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 5px; margin-top: 2px; border-top: 1px dashed #e2e8f0;">
-                        <label class="chk-label" style="border: none; padding: 0; background: none; font-size: 12px; font-weight: 800; color: #4f46e5;">
-                            <input type="checkbox" id="bldIncludeCheck"> 건축물 현황 입력
+                        <label class="chk-label" id="bldIncludeLabelWrap" style="border: none; padding: 0; background: none; font-size: 12px; font-weight: 800; color: #4f46e5;">
+                            <input type="checkbox" id="bldIncludeCheck"> <span id="bldIncludeLabelText">건축물 현황 입력</span>
                         </label>
                     </div>
                     <div id="bldFetchStatusText" style="display: none; font-size: 11px; font-weight: 800; color: #0284c7; padding: 1px 2px;"></div>
                     <div id="bldInputContainer" style="display: none; flex-direction: column; gap: 4px; padding-top: 4px; border-top: 1px solid #e2e8f0;">
                         <div class="grid-2">
                             <div>
-                                <span class="label-text">구조</span>
+                                <span class="label-text" id="bldFieldLabel1">구조</span>
                                 <div class="combo-box">
                                     <input type="text" id="bldStructureInput" placeholder="철근콘크리트구조" autocomplete="off">
                                     <select id="bldStructureDropdown">
@@ -2879,17 +2943,17 @@
                                 </div>
                             </div>
                             <div>
-                                <span class="label-text">층수 (지상/지하)</span>
+                                <span class="label-text" id="bldFieldLabel2">층수 (지상/지하)</span>
                                 <input type="text" id="bldFloorsInput" placeholder="5/1" autocomplete="off">
                             </div>
                         </div>
                         <div class="grid-2">
                             <div>
-                                <span class="label-text">연면적</span>
+                                <span class="label-text" id="bldFieldLabel3">연면적</span>
                                 <input type="text" id="bldAreaInput" placeholder="44827.95" autocomplete="off">
                             </div>
                             <div>
-                                <span class="label-text">사용승인</span>
+                                <span class="label-text" id="bldFieldLabel4">사용승인</span>
                                 <input type="text" id="bldAprDateInput" placeholder="20200101" autocomplete="off">
                             </div>
                         </div>
@@ -3589,6 +3653,63 @@
                             </div>
                         </div>
 
+                        <!-- 산림청 산정보 검색 결과 컨테이너 (지하철역 검색과 동일한 카드 구성) -->
+                        <div id="facilityMountainResultContainer" class="hazmat-result-box subway-result-box" style="display: none; flex-direction: column; gap: 12px; width: 100%;">
+                            <!-- 산 헤더 -->
+                            <div class="hazmat-mat-header subway-station-header" id="facMountainHeader" style="border-left: 4px solid #059669;">
+                                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                    <span id="facMountainBadge" style="padding: 4px 10px; border-radius: 7px; font-weight: 900; font-size: 12px; color: #ffffff; background: #059669;">🏔️ 산정보</span>
+                                    <span id="facMountainTop100Badge" style="display: none; padding: 3px 8px; border-radius: 7px; font-weight: 900; font-size: 11px; color: #92400e; background: #fef3c7; border: 1px solid #fcd34d;">⭐ 100대 명산</span>
+                                    <div>
+                                        <div id="facMountainName" style="font-size: 15.5px; font-weight: 900; color: #0f172a;">북한산</div>
+                                        <div id="facMountainSub" style="font-size: 11px; color: #64748b; font-weight: 600;">산림청 국내 산정보</div>
+                                    </div>
+                                </div>
+                                <span id="facMountainCodeBadge" style="padding: 3px 8px; border-radius: 6px; background: #f1f5f9; border: 1px solid #cbd5e1; font-size: 11px; font-weight: 800; color: #334155;">산코드: -</span>
+                            </div>
+
+                            <!-- 1. 기본 제원 및 관리기관 -->
+                            <div class="hazmat-sec-card" style="border-top: 3px solid #059669;">
+                                <div class="hazmat-sec-title" style="color: #059669;">
+                                    <span>📍</span>
+                                    <span>기본 제원 및 관리기관</span>
+                                </div>
+                                <div class="subway-arch-grid" id="facMountainSpecGrid" style="margin-bottom: 4px;"></div>
+                                <div style="display: flex; flex-direction: column; gap: 6px;">
+                                    <div class="hazmat-sec-body" style="display: flex; flex-direction: column; gap: 3px;">
+                                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                                            <span style="font-size: 11px; color: #64748b; font-weight: 800;">인접관할</span>
+                                            <button type="button" class="subway-copy-mini-btn" id="facBtnCopyMtnAddr">복사</button>
+                                        </div>
+                                        <div id="facMountainAddr" style="font-size: 12.5px; font-weight: 800; color: #0f172a;">-</div>
+                                    </div>
+                                    <div class="hazmat-sec-body" style="display: flex; flex-direction: column; gap: 3px;">
+                                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                                            <span style="font-size: 11px; color: #64748b; font-weight: 800;">관리기관 전화번호</span>
+                                            <button type="button" class="subway-copy-mini-btn" id="facBtnCopyMtnPhone">복사</button>
+                                        </div>
+                                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                                            <span>📞</span>
+                                            <span id="facMountainPhoneAdmin" style="font-size: 13px; font-weight: 800; color: #334155;"></span>
+                                            <a href="#" id="facMountainPhoneLink" style="font-size: 13.5px; font-weight: 900; color: #059669; text-decoration: none;">
+                                                <span id="facMountainPhoneText">-</span>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2. 숲길 구간 정보 -->
+                            <div class="hazmat-sec-card" id="facMountainTrailCard" style="display: none; border-top: 3px solid #0284c7;">
+                                <div class="hazmat-sec-title" style="color: #0284c7;">
+                                    <span>🥾</span>
+                                    <span>숲길 구간 정보</span>
+                                </div>
+                                <div id="facMountainTrailList" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+                            </div>
+
+                        </div>
+
                         <!-- 건축물대장 및 스프링클러 검색 결과 컨테이너 -->
                         <div id="facilityBuildingResultContainer" style="display: none; flex-direction: column; gap: 14px; background: #ffffff; padding: 14px; border-radius: 14px; border: 1px solid #cbd5e1;">
                             <!-- 0. 스프링클러 설치 현황 배너 -->
@@ -3754,6 +3875,9 @@
                     </button>
                     <button id="applyFacilitySubwayToReportBtn" type="button" style="flex: 1; min-width: 0; background: #2563eb; color: #ffffff; border: none; border-radius: 7px; padding: 8px 14px; font-size: 13px; font-weight: 800; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 1px 3px rgba(37, 99, 235, 0.32);">
                         <span>🚇 역사 건축정보 입력</span>
+                    </button>
+                    <button id="applyFacilityMountainToReportBtn" type="button" style="flex: 1; min-width: 0; background: #059669; color: #ffffff; border: none; border-radius: 7px; padding: 8px 14px; font-size: 13px; font-weight: 800; cursor: pointer; display: none; align-items: center; justify-content: center; gap: 5px; box-shadow: 0 1px 3px rgba(5, 150, 105, 0.32);">
+                        <span>🏔️ 산 정보 보고서에 입력</span>
                     </button>
                     <button id="facilityCloseBtn" type="button" style="flex-shrink: 0; margin-left: auto; background: #0d9488; color: #ffffff; border: none; border-radius: 7px; padding: 8px 18px; font-size: 13px; font-weight: 800; cursor: pointer;">닫기</button>
                 </div>
@@ -11905,6 +12029,46 @@
         const bldIncludeCheck = document.getElementById('bldIncludeCheck');
         const bldInputContainer = document.getElementById('bldInputContainer');
         const bldStructureInput = document.getElementById('bldStructureInput');
+        let currentBldOverviewMode = 'building'; // 'building' | 'mountain'
+        let currentBldMountainName = '';
+
+        function setBldOverviewMode(mode, mtnName = '') {
+            currentBldOverviewMode = (mode === 'mountain') ? 'mountain' : 'building';
+            currentBldMountainName = (currentBldOverviewMode === 'mountain') ? String(mtnName || '').trim() : '';
+            const labelWrap = document.getElementById('bldIncludeLabelWrap');
+            const labelText = document.getElementById('bldIncludeLabelText');
+            const lbl1 = document.getElementById('bldFieldLabel1');
+            const lbl2 = document.getElementById('bldFieldLabel2');
+            const lbl3 = document.getElementById('bldFieldLabel3');
+            const lbl4 = document.getElementById('bldFieldLabel4');
+            const dd = document.getElementById('bldStructureDropdown');
+            if (currentBldOverviewMode === 'mountain') {
+                const titleMtn = currentBldMountainName || 'OO산';
+                if (labelText) labelText.textContent = `${titleMtn} 개요 입력`;
+                if (labelWrap) labelWrap.style.color = '#059669';
+                if (lbl1) lbl1.textContent = '높이';
+                if (lbl2) lbl2.textContent = '관리주체';
+                if (lbl3) lbl3.textContent = '면적';
+                if (lbl4) lbl4.textContent = '인접관할';
+                if (bldStructureInput) bldStructureInput.placeholder = '836.5m';
+                if (bldFloorsInput) bldFloorsInput.placeholder = '국립공원공단 북한산국립공원사무소';
+                if (bldAreaInput) bldAreaInput.placeholder = '76.922㎢';
+                if (bldAprDateInput) bldAprDateInput.placeholder = '종로구, 은평구';
+                if (dd) dd.style.display = 'none';
+            } else {
+                if (labelText) labelText.textContent = '건축물 현황 입력';
+                if (labelWrap) labelWrap.style.color = '#4f46e5';
+                if (lbl1) lbl1.textContent = '구조';
+                if (lbl2) lbl2.textContent = '층수 (지상/지하)';
+                if (lbl3) lbl3.textContent = '연면적';
+                if (lbl4) lbl4.textContent = '사용승인';
+                if (bldStructureInput) bldStructureInput.placeholder = '철근콘크리트구조';
+                if (bldFloorsInput) bldFloorsInput.placeholder = '5/1';
+                if (bldAreaInput) bldAreaInput.placeholder = '44827.95';
+                if (bldAprDateInput) bldAprDateInput.placeholder = '20200101';
+                if (dd) dd.style.display = '';
+            }
+        }
         const bldStructureDropdown = document.getElementById('bldStructureDropdown');
         const bldFloorsInput = document.getElementById('bldFloorsInput');
         const bldAreaInput = document.getElementById('bldAreaInput');
@@ -12755,6 +12919,7 @@
             const loadingEl = document.getElementById('facilityLoadingIndicator');
             const resultEl = document.getElementById('facilityResultContainer');
             const subwayResultEl = document.getElementById('facilitySubwayResultContainer');
+            const mtnResultEl = document.getElementById('facilityMountainResultContainer');
             const bldResultEl = document.getElementById('facilityBuildingResultContainer');
             const noResultEl = document.getElementById('facilityNoResultBox');
             const multiMatchContainer = document.getElementById('facilityMultiMatchContainer');
@@ -12768,8 +12933,11 @@
                 if (loadingEl) loadingEl.style.display = 'none';
                 if (resultEl) resultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
-            const _subApplyBtn = document.getElementById('applyFacilitySubwayToReportBtn');
-            if (_subApplyBtn) _subApplyBtn.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
+                const _subApplyBtn = document.getElementById('applyFacilitySubwayToReportBtn');
+                if (_subApplyBtn) _subApplyBtn.style.display = 'none';
+                const _mtnApplyBtn = document.getElementById('applyFacilityMountainToReportBtn');
+                if (_mtnApplyBtn) _mtnApplyBtn.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
                 if (noResultEl) noResultEl.style.display = 'none';
                 if (multiMatchContainer) multiMatchContainer.style.display = 'none';
@@ -12782,6 +12950,7 @@
             if (facState.noResult) {
                 if (resultEl) resultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
                 if (multiMatchContainer) multiMatchContainer.style.display = 'none';
                 if (noResultEl) noResultEl.style.display = 'flex';
@@ -12803,31 +12972,11 @@
             if (facState.matches && facState.matches.length > 1) {
                 if (multiMatchContainer && multiMatchList && multiMatchCount) {
                     multiMatchCount.textContent = facState.matches.length;
-                    multiMatchList.innerHTML = '';
-                    facState.matches.forEach((m, idx) => {
-                        const btn = document.createElement('button');
-                        btn.type = 'button';
-                        btn.className = `fac-match-item-btn ${idx === facState.activeMatchIndex ? 'is-active' : ''}`;
-                        if (m.isSubway) {
-                            const colorObj = SUBWAY_LINE_COLORS[m.item.line] || { bg: "#2563eb" };
-                            btn.innerHTML = `
-                                <span style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 900; color: #ffffff; background: ${colorObj.bg};">${m.item.line}</span>
-                                <span>${m.item.rawName}역</span>
-                            `;
-                        } else {
-                            const icon = m.item.type === 'bridge' ? '🌉' : (m.item.type === 'tunnel' ? '🚇' : '🛣️');
-                            const routeShort = m.item.route ? m.item.route.split('(')[0].trim() : '';
-                            btn.innerHTML = `${icon} ${m.item.name} <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${routeShort})</span>`;
-                        }
-                        btn.addEventListener('click', () => {
-                            multiMatchList.querySelectorAll('.fac-match-item-btn').forEach(b => b.classList.remove('is-active'));
-                            btn.classList.add('is-active');
-                            facState.activeMatchIndex = idx;
-                            facState.selectedItem = facState.matches[idx];
-                            displayUnifiedFacilityMatch(facState.selectedItem);
-                            saveCurrentTabData();
-                        });
-                        multiMatchList.appendChild(btn);
+                    renderUnifiedMultiMatchList(multiMatchList, facState.matches, facState.activeMatchIndex || 0, (m, idx) => {
+                        facState.activeMatchIndex = idx;
+                        facState.selectedItem = facState.matches[idx];
+                        displayUnifiedFacilityMatch(facState.selectedItem);
+                        saveCurrentTabData();
                     });
                     multiMatchContainer.style.display = 'flex';
                 }
@@ -12840,6 +12989,7 @@
             } else {
                 if (resultEl) resultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
             }
         }
@@ -19004,6 +19154,499 @@
             }
         }
 
+        // === 산림청 산정보 Open API 모듈 (목록 / 사진 / 숲길구간) ===
+        const MOUNTAIN_OPEN_API_KEY = '64d4e92b515f0d4264ad8497e85ba46f7d75fb08434431d83e26daa9acc17bd3';
+        const mountainSearchCache = new Map();
+        const mountainImgCache = new Map();
+        const mountainTrailCache = new Map();
+        let activeMountainDetailReqId = 0;
+
+        function cleanMountainApiText(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/<br\s*\/?>/gi, '\n')
+                .replace(/<[^>]+>/g, '')
+                .replace(/&nbsp;/gi, ' ')
+                .replace(/&amp;/gi, '&')
+                .replace(/&lt;/gi, '<')
+                .replace(/&gt;/gi, '>')
+                .replace(/&quot;/gi, '"')
+                .replace(/&#39;/gi, "'")
+                .replace(/\r\n/g, '\n')
+                .replace(/\n{3,}/g, '\n\n')
+                .trim();
+        }
+
+        function parseMountainApiResponse(rawText) {
+            const text = String(rawText || '').trim();
+            if (!text) return { ok: false, items: [] };
+            if (text.startsWith('{') || text.startsWith('[')) {
+                try {
+                    const obj = JSON.parse(text);
+                    const header = obj?.response?.header || {};
+                    const resultCode = String(header.resultCode || '');
+                    const rawItems = obj?.response?.body?.items?.item;
+                    const arr = Array.isArray(rawItems) ? rawItems : (rawItems ? [rawItems] : []);
+                    const norm = arr.map(it => {
+                        const out = {};
+                        Object.keys(it || {}).forEach(k => {
+                            out[k.toLowerCase()] = cleanMountainApiText(it[k]);
+                        });
+                        return out;
+                    });
+                    return { ok: !resultCode || resultCode === '00', resultCode, items: norm };
+                } catch (e) {
+                    return { ok: false, items: [] };
+                }
+            }
+            if (text.includes('<')) {
+                try {
+                    const parser = new DOMParser();
+                    const doc = parser.parseFromString(text, 'text/xml');
+                    if (doc.querySelector('parsererror')) return { ok: false, items: [] };
+                    const resultCode = (doc.querySelector('resultCode')?.textContent || '').trim();
+                    const errMsg = (doc.querySelector('returnAuthMsg')?.textContent || doc.querySelector('errMsg')?.textContent || '').trim();
+                    const itemNodes = Array.from(doc.querySelectorAll('item'));
+                    const items = itemNodes.map(node => {
+                        const obj = {};
+                        Array.from(node.children || []).forEach(child => {
+                            obj[child.tagName.toLowerCase()] = cleanMountainApiText(child.textContent);
+                        });
+                        return obj;
+                    });
+                    const hasResponseTag = !!doc.querySelector('response, body, items, item');
+                    return {
+                        ok: hasResponseTag && (!resultCode || resultCode === '00') && !errMsg,
+                        resultCode,
+                        errMsg,
+                        items
+                    };
+                } catch (e) {
+                    return { ok: false, items: [] };
+                }
+            }
+            return { ok: false, items: [] };
+        }
+
+        async function fetchMountainApiItems(endpointList, queryParams, timeoutMs = 8000) {
+            const endpoints = Array.isArray(endpointList) ? endpointList : [endpointList];
+            const qs = new URLSearchParams(queryParams);
+            const rawUrls = [];
+            endpoints.forEach(ep => {
+                rawUrls.push(`https://apis.data.go.kr/1400000/service/cultureInfoService2/${ep}?${qs.toString()}&ServiceKey=${MOUNTAIN_OPEN_API_KEY}`);
+                rawUrls.push(`http://apis.data.go.kr/1400000/service/cultureInfoService2/${ep}?${qs.toString()}&ServiceKey=${MOUNTAIN_OPEN_API_KEY}`);
+            });
+
+            const fetchOne = async (targetUrl, ms) => {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), ms);
+                try {
+                    const res = await fetch(targetUrl, { signal: ctrl.signal });
+                    clearTimeout(timer);
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const rawText = await res.text();
+                    const parsed = parseMountainApiResponse(rawText);
+                    if (parsed.ok) return parsed.items;
+                    throw new Error(parsed.errMsg || parsed.resultCode || 'Parse failed');
+                } catch (e) {
+                    clearTimeout(timer);
+                    throw e;
+                }
+            };
+
+            const proxyWrappers = [
+                (u) => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+                (u) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+                (u) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+            ];
+
+            const httpsUrls = rawUrls.filter(u => u.startsWith('https://'));
+            const directPromise = Promise.any(httpsUrls.map(u => fetchOne(u, timeoutMs)));
+
+            let proxyStarted = false;
+            let hedgeTimer = null;
+            const runProxies = () => {
+                if (proxyStarted) return Promise.reject(new Error('Already started'));
+                proxyStarted = true;
+                const calls = [];
+                rawUrls.forEach(u => {
+                    proxyWrappers.forEach(w => calls.push(fetchOne(w(u), timeoutMs)));
+                });
+                return Promise.any(calls);
+            };
+
+            const delayedProxyPromise = new Promise((resolve, reject) => {
+                hedgeTimer = setTimeout(() => {
+                    runProxies().then(resolve, reject);
+                }, 1500);
+                directPromise.catch(() => {
+                    clearTimeout(hedgeTimer);
+                    runProxies().then(resolve, reject);
+                });
+            });
+
+            try {
+                const winner = await Promise.any([directPromise, delayedProxyPromise]);
+                clearTimeout(hedgeTimer);
+                return Array.isArray(winner) ? winner : [];
+            } catch (e) {
+                clearTimeout(hedgeTimer);
+                return [];
+            }
+        }
+
+        async function searchMountainOpenApi(rawQuery) {
+            let keyword = String(rawQuery || '').trim()
+                .replace(/\s*산불.*$/, '')
+                .replace(/\s*화재.*$/, '')
+                .replace(/^(?:서울특별시|서울시|서울|경기도|경기)\s+/, '')
+                .replace(/^[가-힣]{1,5}(?:구|시|군)\s+/, '')
+                .trim();
+            if (!keyword) return [];
+            const cacheKey = keyword.toLowerCase();
+            if (mountainSearchCache.has(cacheKey)) {
+                return mountainSearchCache.get(cacheKey);
+            }
+            const items = await fetchMountainApiItems(
+                ['mntInfoOpenAPI', 'mntInfoOpenAPI2'],
+                { searchWrd: keyword, pageNo: '1', numOfRows: '100' },
+                8000
+            );
+            const dedupMap = new Map();
+            items.forEach(it => {
+                const isSeoul = /서울/.test(it.mntiadd || '') || /서울/.test(it.mntiadmin || '');
+                if (!isSeoul) return;
+                const idKey = it.mntilistno || `${it.mntiname || ''}_${it.mntiadd || ''}`;
+                if (idKey && !dedupMap.has(idKey)) dedupMap.set(idKey, it);
+            });
+            const uniqueItems = Array.from(dedupMap.values());
+            const kwLower = keyword.toLowerCase();
+            uniqueItems.sort((a, b) => {
+                const aName = (a.mntiname || '').toLowerCase();
+                const bName = (b.mntiname || '').toLowerCase();
+                const aExact = aName === kwLower ? 2 : (aName.startsWith(kwLower) ? 1 : 0);
+                const bExact = bName === kwLower ? 2 : (bName.startsWith(kwLower) ? 1 : 0);
+                if (aExact !== bExact) return bExact - aExact;
+                return (Number(b.mntihigh) || 0) - (Number(a.mntihigh) || 0);
+            });
+            let repList = [];
+            if (uniqueItems.length > 0) {
+                const best = { ...uniqueItems[0] };
+                // 대표 산의 높이가 0이면 같은 산 봉우리(예: 북한산_백운대) 높이 보완
+                if (!best.mntihigh || Number(best.mntihigh) <= 0) {
+                    const withHigh = uniqueItems.find(x => x.mntihigh && Number(x.mntihigh) > 0);
+                    if (withHigh) best.mntihigh = withHigh.mntihigh;
+                }
+                best.mntiname = (best.mntiname || '').split('_')[0].trim() || best.mntiname;
+                repList = [best];
+                mountainSearchCache.set(cacheKey, repList);
+            }
+            return repList;
+        }
+
+        async function fetchMountainImages(mntiListNo) {
+            if (!mntiListNo) return [];
+            if (mountainImgCache.has(mntiListNo)) return mountainImgCache.get(mntiListNo);
+            const items = await fetchMountainApiItems(
+                ['mntInfoImgOpenAPI', 'mntInfoImgOpenAPI2'],
+                { mntiListNo: String(mntiListNo), pageNo: '1', numOfRows: '10' },
+                8000
+            );
+            const valid = items.filter(it => it.imgfilename);
+            mountainImgCache.set(mntiListNo, valid);
+            return valid;
+        }
+
+        async function fetchMountainTrails(mntiListNo) {
+            if (!mntiListNo) return [];
+            if (mountainTrailCache.has(mntiListNo)) return mountainTrailCache.get(mntiListNo);
+            const items = await fetchMountainApiItems(
+                ['frtrlSectnOpenAPI'],
+                { mntiListNo: String(mntiListNo), pageNo: '1', numOfRows: '20' },
+                8000
+            );
+            const names = Array.from(new Set(items.map(it => it.frtrlsectnnm).filter(Boolean)));
+            mountainTrailCache.set(mntiListNo, names);
+            return names;
+        }
+
+        function extractMountainDistricts(addrStr) {
+            const matches = String(addrStr || '').match(/[가-힣]{1,5}(?:구|시|군)/g) || [];
+            const filtered = [];
+            matches.forEach(m => {
+                if (/^(?:특별시|광역시|특별자치시|도|서울시|서울특별시)$/.test(m)) return;
+                if (!filtered.includes(m)) filtered.push(m);
+            });
+            return filtered;
+        }
+
+        // 서울 주요 산 공식 관리주체·연락처·높이·면적·인접관할 보정 테이블 (산림청 API 부정확/누락 값 우선 보정)
+        const SEOUL_MOUNTAIN_SUPPLEMENT_DB = {
+            '북한산': {
+                high: 836.5, area: '76.922㎢',
+                admin: '국립공원공단 북한산국립공원사무소', phone: '02-909-0497',
+                adjacent: ['종로구', '은평구', '성북구', '강북구', '도봉구', '서대문구']
+            },
+            '도봉산': {
+                high: 739.5, area: '76.922㎢',
+                admin: '국립공원공단 북한산국립공원도봉사무소', phone: '031-828-8000',
+                adjacent: ['도봉구', '의정부시', '양주시']
+            },
+            '수락산': {
+                high: 638,
+                admin: '노원구청 공원녹지과', phone: '02-2116-3944',
+                adjacent: ['노원구', '의정부시', '남양주시']
+            },
+            '불암산': {
+                high: 509.7,
+                admin: '노원구청 공원녹지과', phone: '02-2116-3944',
+                adjacent: ['노원구', '남양주시']
+            },
+            '관악산': {
+                area: '14,278,902㎡',
+                admin: '관악구청 (관악산 공원관리사무소)', phone: '02-879-6552',
+                adjacent: ['관악구', '금천구', '서초구', '과천시', '안양시']
+            },
+            '삼성산': {
+                admin: '관악구청 (관악산 공원관리사무소)', phone: '02-879-6552',
+                adjacent: ['관악구', '금천구', '안양시']
+            },
+            '청계산': {
+                admin: '서초구청 공원녹지과', phone: '02-570-6395',
+                adjacent: ['서초구', '과천시', '성남시', '의왕시']
+            },
+            '우면산': {
+                high: 293,
+                admin: '서초구청 공원녹지과', phone: '02-570-6395',
+                adjacent: ['서초구', '과천시']
+            },
+            '남산': {
+                area: '2,896,887㎡',
+                admin: '서울특별시 중부공원여가센터', phone: '02-3783-5900',
+                adjacent: ['중구', '용산구']
+            },
+            '낙산': {
+                area: '201,779㎡',
+                admin: '서울특별시 중부공원여가센터', phone: '02-743-7985',
+                adjacent: ['종로구', '성북구']
+            },
+            '응봉산': {
+                admin: '서울특별시 동부공원여가센터', phone: '02-2293-7646',
+                adjacent: ['성동구']
+            },
+            '북악산': {
+                high: 342,
+                admin: '종로구청 공원녹지과',
+                adjacent: ['종로구', '성북구']
+            },
+            '인왕산': {
+                high: 338,
+                admin: '종로구청 공원녹지과',
+                adjacent: ['종로구', '서대문구']
+            },
+            '안산': {
+                high: 295.9,
+                admin: '서대문구청 푸른도시과', phone: '02-330-1714',
+                adjacent: ['서대문구']
+            },
+            '백련산': {
+                admin: '서대문구청 푸른도시과', phone: '02-330-1714',
+                adjacent: ['서대문구', '은평구']
+            },
+            '아차산': {
+                admin: '광진구청 (아차산 공원관리사무소)', phone: '02-450-1655',
+                adjacent: ['광진구', '중랑구', '구리시']
+            },
+            '용마산': {
+                high: 348,
+                admin: '중랑구청 공원녹지과',
+                adjacent: ['중랑구', '광진구']
+            },
+            '봉화산': {
+                admin: '중랑구청 공원녹지과',
+                adjacent: ['중랑구', '노원구']
+            },
+            '대모산': {
+                area: '2,277,252㎡',
+                admin: '강남구청 공원녹지과', phone: '02-2104-1905',
+                adjacent: ['강남구', '서초구']
+            },
+            '구룡산': {
+                admin: '강남구청 공원녹지과', phone: '02-2104-1905',
+                adjacent: ['강남구', '서초구']
+            },
+            '우장산': {
+                high: 93.6, area: '359,435㎡',
+                admin: '강서구청 공원녹지과', phone: '02-2600-4187',
+                adjacent: ['강서구']
+            },
+            '개화산': {
+                high: 131.2, area: '386,500㎡',
+                admin: '강서구청 공원녹지과', phone: '02-2600-4187',
+                adjacent: ['강서구', '김포시']
+            },
+            '봉제산': {
+                area: '917,190㎡',
+                admin: '강서구청 공원녹지과', phone: '02-2600-4187',
+                adjacent: ['강서구', '양천구']
+            },
+            '궁산': {
+                high: 74.8, area: '135,003㎡',
+                admin: '강서구청 공원녹지과', phone: '02-2600-4187',
+                adjacent: ['강서구']
+            },
+            '봉산': {
+                admin: '은평구청 공원녹지과', phone: '02-351-8005',
+                adjacent: ['은평구', '고양시']
+            },
+            '앵봉산': {
+                high: 235,
+                admin: '은평구청 공원녹지과', phone: '02-351-8005',
+                adjacent: ['은평구', '고양시']
+            },
+            '초안산': {
+                admin: '도봉구청 공원녹지과', phone: '02-2091-3756',
+                adjacent: ['도봉구', '노원구']
+            },
+            '일자산': {
+                area: '285,883㎡',
+                admin: '강동구청 공원녹지과',
+                adjacent: ['강동구', '하남시']
+            },
+            '개웅산': {
+                area: '411,972㎡',
+                admin: '구로구청 공원녹지과',
+                adjacent: ['구로구', '광명시']
+            },
+            '오패산': {
+                area: '1,368,523㎡',
+                admin: '강북구청 공원녹지과',
+                adjacent: ['강북구', '성북구']
+            },
+            '배봉산': {
+                admin: '동대문구청 정원도시과',
+                adjacent: ['동대문구']
+            }
+        };
+
+        function getSeoulMountainSupplement(mtnName) {
+            const base = String(mtnName || '').split('_')[0].replace(/\s+/g, '').trim();
+            if (!base) return null;
+            if (SEOUL_MOUNTAIN_SUPPLEMENT_DB[base]) return SEOUL_MOUNTAIN_SUPPLEMENT_DB[base];
+            for (const key of Object.keys(SEOUL_MOUNTAIN_SUPPLEMENT_DB)) {
+                if (base.startsWith(key)) return SEOUL_MOUNTAIN_SUPPLEMENT_DB[key];
+            }
+            return null;
+        }
+
+        function extractMountainArea(mtn) {
+            const direct = (mtn && (mtn.mntiarea || mtn.area) || '').trim();
+            if (direct) return direct;
+            const corpus = `${mtn?.mntisummary || ''} ${mtn?.mntidetails || ''} ${mtn?.mntitop || ''}`;
+            const m = corpus.match(/(?:면적[^0-9]{0,12})?([0-9][0-9,]*(?:\.[0-9]+)?\s*(?:㎢|km²|km2|㎡|m²|m2|ha|㏊|만\s*㎡|만\s*평))/i);
+            if (m) return m[1].replace(/\s+/g, '');
+            const supp = getSeoulMountainSupplement(mtn?.mntiname);
+            return (supp && supp.area) ? supp.area : '';
+        }
+
+        function resolveMountainHeightNum(mtn) {
+            const apiHigh = Number(mtn?.mntihigh);
+            if (mtn?.mntihigh && !isNaN(apiHigh) && apiHigh > 0) return apiHigh;
+            const supp = getSeoulMountainSupplement(mtn?.mntiname);
+            return (supp && supp.high) ? supp.high : 0;
+        }
+
+        function resolveMountainAdmin(mtn) {
+            const supp = getSeoulMountainSupplement(mtn?.mntiname);
+            if (supp && supp.admin) return supp.admin;
+            return (mtn?.mntiadmin || '').trim() || '-';
+        }
+
+        function resolveMountainPhone(mtn) {
+            const supp = getSeoulMountainSupplement(mtn?.mntiname);
+            if (supp && supp.phone) return supp.phone;
+            return (mtn?.mntiadminnum || '').trim() || '-';
+        }
+
+        function resolveMountainDistricts(mtn) {
+            const supp = getSeoulMountainSupplement(mtn?.mntiname);
+            if (supp && Array.isArray(supp.adjacent) && supp.adjacent.length > 0) {
+                return supp.adjacent;
+            }
+            return extractMountainDistricts(mtn?.mntiadd || '');
+        }
+
+        async function renderMountainDetailInFacility(mtn) {
+            if (!mtn) return;
+            const myReqId = ++activeMountainDetailReqId;
+
+            const name = mtn.mntiname || '산 정보';
+            const code = mtn.mntilistno || '-';
+            const highNum = resolveMountainHeightNum(mtn);
+            const highText = highNum > 0 ? `${highNum.toLocaleString()}m` : '-';
+            const adminText = resolveMountainAdmin(mtn);
+            const phoneText = resolveMountainPhone(mtn);
+            const areaText = extractMountainArea(mtn) || '-';
+            const districts = resolveMountainDistricts(mtn);
+            const adjText = districts.length > 0 ? districts.join(', ') : '-';
+            const sub = mtn.mntisname || (adjText !== '-' ? `인접관할 · ${adjText}` : '산림청 국내 산정보');
+            const topReason = (mtn.mntitop || '').trim();
+
+            document.getElementById('facMountainName').textContent = name;
+            document.getElementById('facMountainSub').textContent = sub;
+            document.getElementById('facMountainCodeBadge').textContent = `산코드: ${code}`;
+            const top100El = document.getElementById('facMountainTop100Badge');
+            if (top100El) top100El.style.display = topReason ? 'inline-flex' : 'none';
+
+            const specGrid = document.getElementById('facMountainSpecGrid');
+            if (specGrid) {
+                const specItems = [
+                    { label: '높이', value: highText },
+                    { label: '관리주체', value: adminText },
+                    { label: '면적', value: areaText }
+                ];
+                specGrid.innerHTML = specItems.map(it =>
+                    `<div class="subway-arch-item"><span style="font-size: 11px; color: #64748b; font-weight: 800;">${it.label}</span><span style="font-size: 13px; color: #0f172a; font-weight: 900;">${it.value}</span></div>`
+                ).join('');
+            }
+
+            document.getElementById('facMountainAddr').textContent = adjText;
+            const phoneAdminEl = document.getElementById('facMountainPhoneAdmin');
+            if (phoneAdminEl) {
+                phoneAdminEl.textContent = (adminText !== '-' && phoneText !== '-') ? `${adminText} :` : '';
+                phoneAdminEl.style.display = (adminText !== '-' && phoneText !== '-') ? 'inline' : 'none';
+            }
+            document.getElementById('facMountainPhoneText').textContent = phoneText;
+            const phoneLink = document.getElementById('facMountainPhoneLink');
+            if (phoneLink) {
+                const telClean = phoneText !== '-' ? phoneText.split(/[,/]/)[0].trim().replace(/[^0-9-]/g, '') : '';
+                phoneLink.href = telClean ? `tel:${telClean}` : '#';
+            }
+
+            // 숲길 구간 비동기 로드
+            const trailCard = document.getElementById('facMountainTrailCard');
+            const trailList = document.getElementById('facMountainTrailList');
+
+            if (trailCard) trailCard.style.display = 'none';
+            if (trailList) trailList.innerHTML = '';
+
+            if (!mtn.mntilistno) return;
+
+            const trails = await fetchMountainTrails(mtn.mntilistno);
+            if (myReqId !== activeMountainDetailReqId) return;
+
+            if (trailCard && trailList) {
+                if (trails.length > 0) {
+                    trailList.innerHTML = trails.map(t =>
+                        `<span style="padding: 4px 9px; border-radius: 999px; background: #e0f2fe; border: 1px solid #bae6fd; color: #0369a1; font-size: 11.5px; font-weight: 800;">${t}</span>`
+                    ).join('');
+                    trailCard.style.display = 'flex';
+                } else {
+                    trailCard.style.display = 'none';
+                }
+            }
+        }
+
 
         // === 건축물·소방시설 통합 검색 모듈 (툴킷 이식) ===
         function lookupSigunguAndBjdong(sigunguCd, dongName) {
@@ -21301,6 +21944,7 @@
         let currentLotBuildingMatches = [];
         let currentFacilitySelectedBld = null;
         let currentFacilitySelectedSubway = null;
+        let currentFacilitySelectedMountain = null;
         const bldHighlightedFloorsMap = new Map();
         let currentRenderedBldKey = '';
         let lastRenderedBldQuery = '';
@@ -21437,9 +22081,11 @@
 
             const resultEl = document.getElementById('facilityResultContainer');
             const subwayResultEl = document.getElementById('facilitySubwayResultContainer');
+            const mtnResultEl = document.getElementById('facilityMountainResultContainer');
             const bldResultEl = document.getElementById('facilityBuildingResultContainer');
             if (resultEl) resultEl.style.display = 'none';
             if (subwayResultEl) subwayResultEl.style.display = 'none';
+            if (mtnResultEl) mtnResultEl.style.display = 'none';
             if (loadingEl) loadingEl.style.display = 'none';
             if (bldResultEl) bldResultEl.style.display = 'flex';
             if (document.activeElement && document.activeElement === facilitySearchInput) {
@@ -22818,28 +23464,126 @@
         async function displayUnifiedFacilityMatch(m, siblingMatches = null, userSelectedDong = false) {
             const resultEl = document.getElementById('facilityResultContainer');
             const subwayResultEl = document.getElementById('facilitySubwayResultContainer');
+            const mtnResultEl = document.getElementById('facilityMountainResultContainer');
             const bldResultEl = document.getElementById('facilityBuildingResultContainer');
 
             const applySubwayBtn = document.getElementById('applyFacilitySubwayToReportBtn');
+            const applyMtnBtn = document.getElementById('applyFacilityMountainToReportBtn');
             if (m.kind === 'building') {
                 currentFacilitySelectedSubway = null;
+                currentFacilitySelectedMountain = null;
                 if (applySubwayBtn) applySubwayBtn.style.display = 'none';
+                if (applyMtnBtn) applyMtnBtn.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 return await renderBuildingDetailInFacility(m, siblingMatches, userSelectedDong);
+            } else if (m.kind === 'mountain') {
+                currentFacilitySelectedBld = null;
+                currentFacilitySelectedSubway = null;
+                currentFacilitySelectedMountain = m.item || null;
+                if (resultEl) resultEl.style.display = 'none';
+                if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (bldResultEl) bldResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'flex';
+                if (applySubwayBtn) applySubwayBtn.style.display = 'none';
+                if (applyMtnBtn) applyMtnBtn.style.display = 'inline-flex';
+                await renderMountainDetailInFacility(m.item);
             } else if (m.kind === 'subway' || m.isSubway) {
                 currentFacilitySelectedBld = null;
                 currentFacilitySelectedSubway = m.item || null;
+                currentFacilitySelectedMountain = null;
                 if (resultEl) resultEl.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'flex';
                 if (applySubwayBtn) applySubwayBtn.style.display = 'inline-flex';
+                if (applyMtnBtn) applyMtnBtn.style.display = 'none';
                 renderSubwayDetailInFacility(m.item);
             } else {
                 currentFacilitySelectedSubway = null;
+                currentFacilitySelectedMountain = null;
                 if (applySubwayBtn) applySubwayBtn.style.display = 'none';
+                if (applyMtnBtn) applyMtnBtn.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
                 if (resultEl) resultEl.style.display = 'flex';
                 renderFacilityResult(mergeFacilityData(null, m.item, m.item.name));
+            }
+        }
+
+        function renderUnifiedMultiMatchList(multiMatchList, matches, activeIdx, onSelect) {
+            if (!multiMatchList) return;
+            multiMatchList.innerHTML = '';
+            multiMatchList.style.flexDirection = 'row';
+
+            const makeMatchBtn = (m, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const isMtn = m.kind === 'mountain';
+                btn.className = `fac-match-item-btn ${isMtn ? 'is-mountain-btn ' : ''}${idx === activeIdx ? 'is-active' : ''}`;
+                if (m.kind === 'building') {
+                    const it = m.item;
+                    const ledgerType = resolveBuildingLedgerType(it, m.combinedContext);
+                    const nameLabel = [it.bldNm, it.dongNm].filter(Boolean).join(' ') || it.newPlatPlc || it.platPlc || '건축물';
+                    const addrLabel = (it.newPlatPlc || it.platPlc || '').replace(/^서울특별시\s*/, '');
+                    const flrLabel = it.grndFlrCnt ? `(${it.grndFlrCnt}층)` : '';
+                    btn.innerHTML = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 800; background: #dcfce7; color: #15803d;">🏢 ${ledgerType}</span> <span>${nameLabel} ${flrLabel}</span>${addrLabel ? ` <span class="fac-match-sub" style="font-size: 10.5px; color: #64748b; font-weight: 600;">· ${addrLabel}</span>` : ''}`;
+                } else if (isMtn) {
+                    const mtnLabel = (m.item.mntiname || '산').split('_')[0].trim() || '산';
+                    btn.innerHTML = `<span class="fac-mtn-badge" style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 900; color: #ffffff; background: #059669; flex-shrink: 0;">🏔️ 산</span> <span>${mtnLabel}</span>`;
+                } else if (m.kind === 'subway' || m.isSubway) {
+                    const colorObj = SUBWAY_LINE_COLORS[m.item.line] || { bg: "#2563eb" };
+                    const stName = String(m.item.rawName || '').trim();
+                    const stLabel = stName.endsWith('역') ? stName : `${stName}역`;
+                    btn.innerHTML = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 900; color: #ffffff; background: ${colorObj.bg};">${m.item.line}</span> <span>${stLabel}</span>`;
+                } else {
+                    const icon = m.item.type === 'bridge' ? '🌉' : (m.item.type === 'tunnel' ? '🚇' : '🛣️');
+                    const routeShort = m.item.route ? m.item.route.split('(')[0].trim() : '';
+                    btn.innerHTML = `${icon} ${m.item.name}${routeShort ? ` <span class="fac-match-sub" style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${routeShort})</span>` : ''}`;
+                }
+                btn.addEventListener('click', () => {
+                    multiMatchList.querySelectorAll('.fac-match-item-btn').forEach(b => b.classList.remove('is-active'));
+                    btn.classList.add('is-active');
+                    onSelect(m, idx);
+                });
+                return btn;
+            };
+
+            const leftEntries = [];
+            const rightEntries = [];
+            matches.forEach((m, idx) => {
+                if (m.kind === 'mountain') rightEntries.push({ m, idx });
+                else leftEntries.push({ m, idx });
+            });
+
+            if (leftEntries.length > 0 && rightEntries.length > 0) {
+                const splitWrap = document.createElement('div');
+                splitWrap.className = 'fac-match-split-wrap';
+
+                const leftCol = document.createElement('div');
+                leftCol.className = 'fac-match-split-col';
+                const allSubway = leftEntries.every(e => e.m.kind === 'subway' || e.m.isSubway);
+                const leftTitle = document.createElement('div');
+                leftTitle.className = 'fac-match-split-title';
+                leftTitle.textContent = allSubway ? `🚇 지하철 (${leftEntries.length})` : `🚇 지하철 · 시설물 (${leftEntries.length})`;
+                leftCol.appendChild(leftTitle);
+                leftEntries.forEach(e => leftCol.appendChild(makeMatchBtn(e.m, e.idx)));
+
+                const rightCol = document.createElement('div');
+                rightCol.className = 'fac-match-split-col is-mountain';
+                const rightTitle = document.createElement('div');
+                rightTitle.className = 'fac-match-split-title';
+                rightTitle.textContent = `🏔️ 산 정보 (${rightEntries.length})`;
+                rightCol.appendChild(rightTitle);
+                rightEntries.forEach(e => rightCol.appendChild(makeMatchBtn(e.m, e.idx)));
+
+                splitWrap.appendChild(leftCol);
+                splitWrap.appendChild(rightCol);
+                multiMatchList.appendChild(splitWrap);
+            } else {
+                matches.forEach((m, idx) => {
+                    multiMatchList.appendChild(makeMatchBtn(m, idx));
+                });
             }
         }
 
@@ -22855,6 +23599,7 @@
             const loadingEl = document.getElementById('facilityLoadingIndicator');
             const resultEl = document.getElementById('facilityResultContainer');
             const subwayResultEl = document.getElementById('facilitySubwayResultContainer');
+            const mtnResultEl = document.getElementById('facilityMountainResultContainer');
             const bldResultEl = document.getElementById('facilityBuildingResultContainer');
             const noResultEl = document.getElementById('facilityNoResultBox');
             const multiMatchContainer = document.getElementById('facilityMultiMatchContainer');
@@ -22869,6 +23614,7 @@
             noResultEl.style.display = 'none';
             if (resultEl) resultEl.style.display = 'none';
             if (subwayResultEl) subwayResultEl.style.display = 'none';
+            if (mtnResultEl) mtnResultEl.style.display = 'none';
             if (bldResultEl) bldResultEl.style.display = 'none';
             if (multiMatchContainer) multiMatchContainer.style.display = 'none';
 
@@ -22906,6 +23652,19 @@
                 }
                 const subMatches = subExact.length > 0 ? subExact : subPartial;
                 subMatches.forEach(s => combinedMatches.push({ kind: 'subway', item: s }));
+
+                // 2-2. 산림청 산정보 오픈API 검색 (산 이름/산불 키워드 또는 도로·지하철 미검색 시)
+                const nonMountainPlaceNames = /^(?:용산|가산|독산|구산|일산|오산|부산|울산|마산|군산|익산|아산|서산|논산|금산|예산|경산|양산)(?:역)?$/;
+                const isMountainLike = (/[가-힣]{1,10}산(?:$|[\s_])|산불/.test(q)) && !nonMountainPlaceNames.test(qClean);
+                if (isMountainLike || combinedMatches.length === 0) {
+                    const mtnItems = await searchMountainOpenApi(q);
+                    if (myReqId !== activeFacilitySearchReqId) return;
+                    if (mtnItems.length > 0) {
+                        const mtnMatches = mtnItems.map(mt => ({ kind: 'mountain', item: mt }));
+                        // 지하철/시설물이 먼저 표시되고, 산 정보는 선택 시 표시되도록 뒤에 배치
+                        combinedMatches.push(...mtnMatches);
+                    }
+                }
             }
 
             // 3. 도로명/지번 주소 오픈API 기반 건축물대장 & 층별현황 & 스프링클러 조회
@@ -23022,33 +23781,11 @@
 
             if (combinedMatches.length > 1 && multiMatchContainer && multiMatchList && multiMatchCount) {
                 multiMatchCount.textContent = combinedMatches.length;
-                multiMatchList.innerHTML = '';
-                multiMatchList.style.flexDirection = 'row';
-                combinedMatches.forEach((m, idx) => {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = `fac-match-item-btn ${idx === 0 ? 'is-active' : ''}`;
-                    if (m.kind === 'building') {
-                        const it = m.item;
-                        const ledgerType = resolveBuildingLedgerType(it, m.combinedContext);
-                        const nameLabel = [it.bldNm, it.dongNm].filter(Boolean).join(' ') || it.newPlatPlc || it.platPlc || '건축물';
-                        const addrLabel = (it.newPlatPlc || it.platPlc || '').replace(/^서울특별시\s*/, '');
-                        const flrLabel = it.grndFlrCnt ? `(${it.grndFlrCnt}층)` : '';
-                        btn.innerHTML = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 800; background: #dcfce7; color: #15803d;">🏢 ${ledgerType}</span> <span>${nameLabel} ${flrLabel}</span>${addrLabel ? ` <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">· ${addrLabel}</span>` : ''}`;
-                    } else if (m.kind === 'subway') {
-                        const colorObj = SUBWAY_LINE_COLORS[m.item.line] || { bg: "#2563eb" };
-                        btn.innerHTML = `<span style="padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 900; color: #ffffff; background: ${colorObj.bg};">${m.item.line}</span> <span>${m.item.rawName}역</span>`;
-                    } else {
-                        const icon = m.item.type === 'bridge' ? '🌉' : (m.item.type === 'tunnel' ? '🚇' : '🛣️');
-                        const routeShort = m.item.route ? m.item.route.split('(')[0].trim() : '';
-                        btn.innerHTML = `${icon} ${m.item.name} <span style="font-size: 10.5px; color: #64748b; font-weight: 600;">(${routeShort})</span>`;
-                    }
-                    btn.addEventListener('click', () => {
-                        multiMatchList.querySelectorAll('.fac-match-item-btn').forEach(b => b.classList.remove('is-active'));
-                        btn.classList.add('is-active');
-                        displayUnifiedFacilityMatch(m);
-                    });
-                    multiMatchList.appendChild(btn);
+                renderUnifiedMultiMatchList(multiMatchList, combinedMatches, 0, (m, idx) => {
+                    currentTabFacilityState.activeMatchIndex = idx;
+                    currentTabFacilityState.selectedItem = m;
+                    displayUnifiedFacilityMatch(m);
+                    saveCurrentTabData();
                 });
                 multiMatchContainer.style.display = 'flex';
             }
@@ -23085,6 +23822,16 @@
         document.getElementById('facBtnCopyPhone')?.addEventListener('click', () => {
             copySubwayTextToClipboard(document.getElementById('facSubwayPhoneText').textContent, '전화번호가 복사되었습니다.');
         });
+        document.getElementById('facBtnCopyMtnAddr')?.addEventListener('click', () => {
+            copySubwayTextToClipboard(document.getElementById('facMountainAddr').textContent, '인접관할이 복사되었습니다.');
+        });
+        document.getElementById('facBtnCopyMtnPhone')?.addEventListener('click', () => {
+            const adminLbl = (document.getElementById('facMountainPhoneAdmin')?.textContent || '').trim();
+            const numTxt = (document.getElementById('facMountainPhoneText')?.textContent || '').trim();
+            const fullTxt = (adminLbl && numTxt && numTxt !== '-') ? `${adminLbl} ${numTxt}` : numTxt;
+            copySubwayTextToClipboard(fullTxt, '관리기관 전화번호가 복사되었습니다.');
+        });
+
 
         if (facilitySearchForm) {
             facilitySearchForm.addEventListener('submit', (e) => {
@@ -23151,9 +23898,11 @@
             const footerTxt = document.getElementById('facilityModalFooterText');
             const applyBtn = document.getElementById('applyFacilityBldToReportBtn');
             const applySubwayBtn = document.getElementById('applyFacilitySubwayToReportBtn');
+            const applyMtnBtn = document.getElementById('applyFacilityMountainToReportBtn');
             const loadingEl = document.getElementById('facilityLoadingIndicator');
             const resultEl = document.getElementById('facilityResultContainer');
             const subwayResultEl = document.getElementById('facilitySubwayResultContainer');
+            const mtnResultEl = document.getElementById('facilityMountainResultContainer');
             const bldResultEl = document.getElementById('facilityBuildingResultContainer');
             const multiMatchContainer = document.getElementById('facilityMultiMatchContainer');
             const noResultEl = document.getElementById('facilityNoResultBox');
@@ -23162,6 +23911,7 @@
                 if (loadingEl) loadingEl.style.display = 'none';
                 if (resultEl) resultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (bldResultEl) bldResultEl.style.display = 'none';
                 if (multiMatchContainer) multiMatchContainer.style.display = 'none';
                 if (noResultEl) noResultEl.style.display = 'none';
@@ -23178,20 +23928,23 @@
                 if (footerTxt) footerTxt.textContent = '국토교통부 건축물대장(표제부·층별현황·지역지구) & 소방시설 적용기준 연동';
                 if (applyBtn) applyBtn.style.display = 'inline-flex';
                 if (applySubwayBtn) applySubwayBtn.style.display = 'none';
+                if (applyMtnBtn) applyMtnBtn.style.display = 'none';
                 if (resultEl) resultEl.style.display = 'none';
                 if (subwayResultEl) subwayResultEl.style.display = 'none';
+                if (mtnResultEl) mtnResultEl.style.display = 'none';
                 if (facilitySearchInput && prevMode !== 'building') facilitySearchInput.value = lastBuildingModeQuery;
             } else {
                 if (hdrIcon) hdrIcon.textContent = '🌉';
                 if (hdrTitle) hdrTitle.textContent = '시설물(터널, 대교 등) 정보';
                 if (heroIcon) heroIcon.textContent = '🌉';
                 if (heroTitle) heroTitle.textContent = '시설물 제원 및 현황정보 검색';
-                if (heroSub) heroSub.textContent = '(터널, 대교, 지하차도, 지하철역 등)';
-                if (facilitySearchInput) facilitySearchInput.placeholder = '시설물(터널·대교·지하철역) 또는 도로명·지번주소를 입력하세요';
-                if (noResHint) noResHint.textContent = '예: 가양대교, 구기터널, 마포대교, 남산1호터널, 양재지하차도, 서울역, 강남역 등을 입력해 보세요.';
-                if (footerTxt) footerTxt.textContent = '국토교통부 건설사업정보시스템(건설CALS) 시설물 기본제원 오픈API 및 서울교통공사 역사정보 연동';
+                if (heroSub) heroSub.textContent = '(터널, 대교, 지하차도, 지하철역, 산 정보 등)';
+                if (facilitySearchInput) facilitySearchInput.placeholder = '시설물(터널·대교·지하철역·산) 또는 도로명·지번주소를 입력하세요';
+                if (noResHint) noResHint.textContent = '예: 가양대교, 구기터널, 마포대교, 서울역, 강남역, 북한산, 관악산, 우장산 등을 입력해 보세요.';
+                if (footerTxt) footerTxt.textContent = '건설CALS 시설물 기본제원 · 서울교통공사 역사정보 · 산림청 산정보 오픈API 연동';
                 if (applyBtn) applyBtn.style.display = 'none';
                 if (applySubwayBtn) applySubwayBtn.style.display = (subwayResultEl && subwayResultEl.style.display === 'flex' && currentFacilitySelectedSubway) ? 'inline-flex' : 'none';
+                if (applyMtnBtn) applyMtnBtn.style.display = (mtnResultEl && mtnResultEl.style.display === 'flex' && currentFacilitySelectedMountain) ? 'inline-flex' : 'none';
                 if (prevMode !== 'facility' && bldResultEl) bldResultEl.style.display = 'none';
                 if (facilitySearchInput && prevMode !== 'facility') facilitySearchInput.value = lastFacilityModeQuery;
             }
@@ -23260,6 +24013,7 @@
                 const areaClean = String(a["연면적"] || '').replace(/[^0-9.]/g, '') || '-';
                 const aprClean = String(a["개통일"] || '').replace(/\D/g, '').slice(0, 8) || '-';
 
+                setBldOverviewMode('building', '');
                 bldIncludeCheck.checked = true;
                 bldInputContainer.style.display = 'flex';
                 bldStructureInput.value = structVal;
@@ -23288,6 +24042,71 @@
                 triggerUpdateDebounced();
                 closeModal(facilityModal);
                 showToast('역사 건축정보가 2번 보고서에 입력되었습니다.');
+            });
+        }
+
+        const applyFacilityMountainToReportBtn = document.getElementById('applyFacilityMountainToReportBtn');
+        if (applyFacilityMountainToReportBtn) {
+            applyFacilityMountainToReportBtn.addEventListener('click', () => {
+                if (!currentFacilitySelectedMountain) {
+                    showToast('먼저 산 정보를 검색해 주세요.');
+                    return;
+                }
+                const mtn = currentFacilitySelectedMountain;
+                const mtnName = (mtn.mntiname || '').split('_')[0].trim() || 'OO산';
+                const districts = resolveMountainDistricts(mtn);
+                const highNum = resolveMountainHeightNum(mtn);
+                const highStr = highNum > 0 ? `${highNum}m` : '-';
+                const resolvedAdmin = resolveMountainAdmin(mtn);
+                const adminStr = resolvedAdmin !== '-' ? resolvedAdmin : '-';
+                const areaStr = extractMountainArea(mtn) || '-';
+                const adjStr = districts.length > 0 ? districts.join(', ') : '-';
+
+                // 1번 구/동 명칭: 기존 구/동은 유지하고 뒤에 산 이름만 붙임
+                if (titleLocInput) {
+                    const curLoc = titleLocInput.value.trim();
+                    if (!curLoc) {
+                        titleLocInput.value = mtnName;
+                    } else if (!curLoc.includes(mtnName)) {
+                        titleLocInput.value = `${curLoc} ${mtnName}`;
+                    }
+                }
+                // 2번 도로명 주소(eventAddrInput)는 소방안전지도 복사 내용 유지를 위해 수정하지 않음
+
+                // 건축물 현황 입력 -> OO산 개요 입력으로 전환 및 4항목 입력
+                setBldOverviewMode('mountain', mtnName);
+                bldIncludeCheck.checked = true;
+                bldInputContainer.style.display = 'flex';
+                bldStructureInput.value = highStr;
+                bldFloorsInput.value = adminStr;
+                bldAreaInput.value = areaStr;
+                bldAprDateInput.value = adjStr;
+                updateSprinklerBadgeUI('', '');
+                setBldFetchStatus(`✓ ${mtnName} 개요 반영 완료`, '#059669');
+
+                const targetTab = tabs.find(t => t.id === activeTabId);
+                if (targetTab) {
+                    if (!targetTab.data) targetTab.data = {};
+                    targetTab.data.bldOverviewMode = 'mountain';
+                    targetTab.data.bldMountainName = mtnName;
+                    targetTab.data.bldInclude = true;
+                    targetTab.data.bldStructure = highStr;
+                    targetTab.data.bldFloors = adminStr;
+                    targetTab.data.bldArea = areaStr;
+                    targetTab.data.bldAprDate = adjStr;
+                    targetTab.data.mountainMeta = {
+                        name: mtnName,
+                        high: highStr !== '-' ? highStr : '000m',
+                        admin: adminStr !== '-' ? adminStr : '',
+                        area: areaStr !== '-' ? areaStr : '00,000㎡',
+                        adjacent: adjStr !== '-' ? adjStr : 'OO구, OO구'
+                    };
+                }
+
+                triggerUpdateDebounced();
+                saveCurrentTabData();
+                closeModal(facilityModal);
+                showToast(`${mtnName} 개요가 보고서에 반영되었습니다.`);
             });
         }
 
@@ -23424,6 +24243,7 @@
 
                     const isBldVisible = document.getElementById('facilityBuildingResultContainer') && document.getElementById('facilityBuildingResultContainer').style.display !== 'none';
                     const isSubwayVisible = document.getElementById('facilitySubwayResultContainer') && document.getElementById('facilitySubwayResultContainer').style.display !== 'none';
+                    const isMtnVisible = document.getElementById('facilityMountainResultContainer') && document.getElementById('facilityMountainResultContainer').style.display !== 'none';
                     const isFacVisible = document.getElementById('facilityResultContainer') && document.getElementById('facilityResultContainer').style.display !== 'none';
 
                     let target = null;
@@ -23432,6 +24252,9 @@
                         target = document.getElementById('facilityBuildingResultContainer');
                         const bName = document.getElementById('bldCellBldDongNm')?.textContent?.trim() || document.getElementById('bldCellNewPlatPlc')?.textContent?.trim() || '건축물';
                         fileNamePrefix = `건축물정보_${bName.replace(/[\/\s()]/g, '_')}`;
+                    } else if (isMtnVisible) {
+                        target = document.getElementById('facilityMountainResultContainer');
+                        fileNamePrefix = `산정보_${document.getElementById('facMountainName')?.textContent || '산'}`;
                     } else if (isSubwayVisible) {
                         target = document.getElementById('facilitySubwayResultContainer');
                         fileNamePrefix = `지하철역정보_${document.getElementById('facSubwayStationName')?.textContent || '지하철'}`;
@@ -27830,6 +28653,7 @@
 
             // 2. 조회가 완료된 시점에 사용자가 해당 탭을 보고 있는 경우에만 현재 활성 DOM 요소 업데이트
             if (activeTabId === targetTabId) {
+                setBldOverviewMode('building', '');
                 bldIncludeCheck.checked = true;
                 bldInputContainer.style.display = 'flex';
 
@@ -29354,7 +30178,7 @@
             const reportAddr = (addr && reportGu && !/[가-힣]{1,5}구(?:\s|$)/.test(addr))
                 ? `${reportGu} ${addr}`
                 : addr;
-            const fl = formatFloors(bldFloorsInput.value);
+            const fl = (currentBldOverviewMode === 'mountain') ? '' : formatFloors(bldFloorsInput.value);
             const prefix = (jt || reportAddr) ? `${jt ? `금일 ${jt}` : '금일'}${reportAddr ? ` ${reportAddr}${fl},` : ''}` : '';
 
             const dispatchStr = getDispatchStr();
@@ -29366,8 +30190,16 @@
 
             let structRow = '';
             if (bldIncludeCheck.checked) {
-                const spReportPart = currentSprinklerInstalledText ? ` / 소방시설: ${currentSprinklerInstalledText}` : '';
-                structRow = `- 구조: ${bldStructureInput.value.trim() || '-'} / 연면적: ${formatArea(bldAreaInput.value) || '-'} / 사용승인: ${formatAprDate(bldAprDateInput.value) || '-'}${spReportPart}`;
+                if (currentBldOverviewMode === 'mountain') {
+                    const mtnHigh = bldStructureInput.value.trim() || '-';
+                    const mtnAdmin = bldFloorsInput.value.trim() || '-';
+                    const mtnArea = bldAreaInput.value.trim() || '-';
+                    const mtnAdj = bldAprDateInput.value.trim() || '-';
+                    structRow = `- 높이: ${mtnHigh} / 관리주체: ${mtnAdmin} / 면적: ${mtnArea} / 인접관할: ${mtnAdj}`;
+                } else {
+                    const spReportPart = currentSprinklerInstalledText ? ` / 소방시설: ${currentSprinklerInstalledText}` : '';
+                    structRow = `- 구조: ${bldStructureInput.value.trim() || '-'} / 연면적: ${formatArea(bldAreaInput.value) || '-'} / 사용승인: ${formatAprDate(bldAprDateInput.value) || '-'}${spReportPart}`;
+                }
             }
 
             let sec2 = formatSec2(getCleanSec2(pSection2.value));
@@ -30159,12 +30991,26 @@
             const INNER_W = W - 440;
             const BLD_TEXT_W = 23884;
             const BLD_PHOTO_W = Math.floor((INNER_W - BLD_TEXT_W) / 2);
+            const activeTabForMtn = (typeof tabs !== 'undefined' && typeof activeTabId !== 'undefined')
+                ? tabs.find(t => t.id === activeTabId)
+                : null;
+            const savedMtnMeta = (activeTabForMtn && activeTabForMtn.data && activeTabForMtn.data.mountainMeta) || null;
+            const useSavedMtn = !!(savedMtnMeta && (!d.wildfireMtnName || d.wildfireMtnName === 'OO산' || savedMtnMeta.name === d.wildfireMtnName));
+            const useLiveMtnInputs = (typeof currentBldOverviewMode !== 'undefined' && currentBldOverviewMode === 'mountain' && bldIncludeCheck && bldIncludeCheck.checked);
+            const liveHigh = useLiveMtnInputs ? bldStructureInput.value.trim() : '';
+            const liveAdmin = useLiveMtnInputs ? bldFloorsInput.value.trim() : '';
+            const liveArea = useLiveMtnInputs ? bldAreaInput.value.trim() : '';
+            const liveAdj = useLiveMtnInputs ? bldAprDateInput.value.trim() : '';
+            const mtnHighLine = (liveHigh && liveHigh !== '-') ? liveHigh : ((useSavedMtn && savedMtnMeta.high) ? savedMtnMeta.high : '000m');
+            const mtnAdminLine = (liveAdmin && liveAdmin !== '-') ? liveAdmin : ((useSavedMtn && savedMtnMeta.admin) ? savedMtnMeta.admin : '');
+            const mtnAreaLine = (liveArea && liveArea !== '-') ? liveArea : ((useSavedMtn && savedMtnMeta.area) ? savedMtnMeta.area : '00,000㎡');
+            const mtnAdjLine = (liveAdj && liveAdj !== '-') ? liveAdj : ((useSavedMtn && savedMtnMeta.adjacent) ? savedMtnMeta.adjacent : 'OO구, OO구');
             const bldTextRows = d.isWildfire
                 ? [
-                    para('‧ 높    이 : 000m', 20, 0),
-                    para('‧ 관리주체 : ', 20, 0),
-                    para('‧ 면    적 : 00,000㎡', 20, 0),
-                    para('‧ 인접관할 : OO구, OO구', 20, 0)
+                    para(`‧ 높    이 : ${mtnHighLine}`, 20, 0),
+                    para(`‧ 관리주체 : ${mtnAdminLine}`, 20, 0),
+                    para(`‧ 면    적 : ${mtnAreaLine}`, 20, 0),
+                    para(`‧ 인접관할 : ${mtnAdjLine}`, 20, 0)
                 ]
                 : [
                     para(`‧ 용    도 : ${d.bldUsageTitle}`, 20, 0),
@@ -32280,6 +33126,7 @@
                 timeChojin: timeChojin.value, timeWanjin: timeWanjin.value, wanjinContent: wanjinContentInput ? wanjinContentInput.value : '', timeSituationEnd: timeSituationEnd ? timeSituationEnd.value : '', situationEndContent: situationEndContentInput ? situationEndContentInput.value : '', dynamicTimeline: dyn,
                 pSection1: pSection1.value, stationName: stationNameInput.value, jinapCnt: jinapCntInput.value,
                 gujoCnt: gujoCntInput.value, gugeupCnt: gugeupCntInput.value, bldInclude: bldIncludeCheck.checked,
+                bldOverviewMode: currentBldOverviewMode, bldMountainName: currentBldMountainName,
                 bldStructure: bldStructureInput.value, bldFloors: bldFloorsInput.value, bldArea: bldAreaInput.value,
                 bldAprDate: bldAprDateInput.value, bldSprinkler: currentSprinklerInstalledText,
                 bldSprinklerDetail: currentSprinklerDetailText,
@@ -32352,6 +33199,7 @@
             gujoCntInput.value = d.gujoCnt || '';
             gugeupCntInput.value = d.gugeupCnt || '';
 
+            setBldOverviewMode(d.bldOverviewMode || 'building', d.bldMountainName || '');
             bldIncludeCheck.checked = !!d.bldInclude;
             bldInputContainer.style.display = d.bldInclude ? 'flex' : 'none';
             bldStructureInput.value = d.bldStructure || '';
