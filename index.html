@@ -29914,14 +29914,14 @@
 
             // 파란 박스: 윗줄·아랫줄 글자 간격 동일(LEFT 정렬) + 단어 단위 줄바꿈 + 윗줄 오른쪽 빈 여백 최소화
             const blueBoxWords = String(d.blueBoxText || '').trim().split(/\s+/).filter(Boolean);
-            let blueBoxRatio = 98;
+            let blueBoxRatio = 94;
             let blueBoxSpacing = -2;
             {
-                const baseCap = 33.2; // W=49324, l/r=340, 13pt 한컴돋움 굵게 기준 1줄 수용 폭
+                const baseCap = 32.4; // W=49324, l/r=340, 15pt 한컴돋움 굵게 기준 1줄 수용 폭
                 let bestScore = -1;
                 const candidates = [
-                    { r: 100, s: 0 }, { r: 98, s: -2 }, { r: 96, s: -3 },
-                    { r: 95, s: -4 }, { r: 93, s: -5 }, { r: 91, s: -6 }
+                    { r: 96, s: -1 }, { r: 94, s: -2 }, { r: 92, s: -3 },
+                    { r: 90, s: -4 }, { r: 88, s: -5 }
                 ];
                 for (const cand of candidates) {
                     const scale = (cand.r / 100) * (1 + cand.s / 100);
@@ -29969,9 +29969,9 @@
             else if (bldMaxVLen > 22) { bldRatio = 80; bldSpacing = -12; }
             else if (bldMaxVLen > 18) { bldRatio = 86; bldSpacing = -8; }
 
-            const spLineVLen = visualLen(`ㅇ S/P 여부 : ${d.spStatus}`);
-            let spRatio = bldRatio, spSpacing = bldSpacing;
-            if (spLineVLen > 26) { spRatio = 72; spSpacing = -16; }
+            const spLineVLen = visualLen(`※ S/P 여부 : ${d.spStatus}`);
+            let spRatio = Math.max(68, bldRatio - 5), spSpacing = bldSpacing;
+            if (spLineVLen > 26) { spRatio = Math.min(spRatio, 72); spSpacing = Math.min(spSpacing, -16); }
 
 
 
@@ -30071,8 +30071,8 @@
                   <hp:tr>
                     ${makeCell(0, 0, COL_LOGO, 4700, 7, logoPicPara, 1, 1, { l: 100, r: 100, t: 80, b: 80 })}
                     ${makeCell(1, 0, COL_TITLE, 4700, 8,
-                        multiRunPara([{ c: 2, t: d.titleMainPrefix }, { c: d.titleStepIsRed ? 35 : 3, t: d.titleStepSuffix }], 2) +
-                        para('(본 보고서는 현장의 상황 정보에 의거 작성된 것으로 추후 종합 보고서와 다를 수 있음)', 4, 2),
+                        multiRunPara([{ c: 2, t: d.titleMainPrefix }, { c: d.titleStepIsRed ? 35 : 3, t: d.titleStepSuffix }], 10) +
+                        para('(본 보고서는 현장의 상황 정보에 의거 작성된 것으로 추후 종합 보고서와 다를 수 있음)', 4, 11),
                         1, 1, { l: 80, r: 80, t: 120, b: 120 }
                     )}
                     ${makeCell(2, 0, COL_ORG, 4700, 9,
@@ -30096,7 +30096,7 @@
                 <hp:tbl id="1003" zOrder="2" numberingType="TABLE" textWrap="TOP_AND_BOTTOM" textFlow="BOTH_SIDES" lock="0" dropcapstyle="None" pageBreak="CELL" repeatHeader="0" rowCnt="1" colCnt="1" cellSpacing="0" borderFillIDRef="1" noAdjust="0">
                   <hp:sz width="${W}" widthRelTo="ABSOLUTE" height="4000" heightRelTo="ABSOLUTE" protect="0"/>
                   <hp:pos treatAsChar="1" affectLSpacing="0" flowWithText="1" allowOverlap="0" holdAnchorAndSO="0" vertRelTo="PARA" horzRelTo="COLUMN" vertAlign="TOP" horzAlign="LEFT" vertOffset="0" horzOffset="0"/>
-                  <hp:outMargin left="0" right="0" top="120" bottom="280"/>
+                  <hp:outMargin left="0" right="0" top="120" bottom="420"/>
                   <hp:inMargin left="340" right="340" top="260" bottom="260"/>
                   <hp:tr>
                     ${makeCell(0, 0, W, 3800, 3, para(d.blueBoxText, 39, 9), 1, 1, { l: 340, r: 340, t: 260, b: 260 })}
@@ -30142,7 +30142,7 @@
                 para(`‧ 사용승인 : ${d.bldApr}`, 20, 0)
             ];
             if (d.spStatus && !String(d.spStatus).includes('확인필요')) {
-                bldTextRows.push(para(`※ S/P 여부 : ${d.spStatus}`, 20, 0));
+                bldTextRows.push(para(`※ S/P 여부 : ${d.spStatus}`, 21, 0));
             }
             const bldTextParas = bldTextRows.join('');
 
@@ -30325,7 +30325,7 @@
       ${makeCharPr(18, 0, 1200, '#000000', true, 91, -13)}
       ${makeCharPr(19, 0, 1200, '#000000', true, bldRatio, bldSpacing)}
       ${makeCharPr(20, 0, 1300, '#000000', false, bldRatio, bldSpacing)}
-      ${makeCharPr(21, 0, 1100, '#000000', false, spRatio, spSpacing)}
+      ${makeCharPr(21, 0, 1200, '#000000', false, spRatio, spSpacing)}
       ${makeCharPr(22, 3, 1250, '#000000', true, 90, 0)}
       ${makeCharPr(23, 3, 1250, '#000000', false, 90, -2)}
       ${makeCharPr(24, 0, 1400, '#000000', true, 90, -2)}
@@ -30343,7 +30343,7 @@
       ${makeCharPr(36, 0, 1500, '#000000', true, 94, -15)}
       ${makeCharPr(37, 0, 1300, '#000000', false, 90, -15)}
       ${makeCharPr(38, 0, 1500, '#000000', true, 94, -1)}
-      ${makeCharPr(39, 0, 1300, '#000000', true, blueBoxRatio, blueBoxSpacing)}
+      ${makeCharPr(39, 0, 1500, '#000000', true, blueBoxRatio, blueBoxSpacing)}
     </hh:charProperties>
     <hh:tabProperties itemCnt="1">
       <hh:tabPr id="0" autoTabLeft="0" autoTabRight="0"/>
@@ -30353,7 +30353,7 @@
         <hh:paraHead start="1" level="1" align="LEFT" useInstWidth="1" autoIndent="1" widthAdjust="0" textOffsetType="PERCENT" textOffset="50" numFormat="DIGIT" charPrIDRef="4294967295" checkable="0">^1.</hh:paraHead>
       </hh:numbering>
     </hh:numberings>
-    <hh:paraProperties itemCnt="10">
+    <hh:paraProperties itemCnt="12">
       ${makeParaPr(0, 'LEFT', 0, 0, 60, 138, 0)}
       ${makeParaPr(1, 'RIGHT', 0, 0, 60, 130, 0)}
       ${makeParaPr(2, 'CENTER', 0, 0, 60, 128, 0)}
@@ -30361,9 +30361,11 @@
       ${makeParaPr(4, 'LEFT', 480, 40, 150, 168, 0)}
       ${makeParaPr(5, 'LEFT', 1000, 0, 80, 135, 0)}
       ${makeParaPr(6, 'LEFT', 480, 40, 150, 168, -7960)}
-      ${makeParaPr(7, 'LEFT', 0, 160, 80, 138, 0)}
+      ${makeParaPr(7, 'LEFT', 0, 760, 80, 138, 0)}
       ${makeParaPr(8, 'LEFT', 480, 0, 70, 138, 0)}
       ${makeParaPr(9, 'LEFT', 0, 0, 60, 145, 0)}
+      ${makeParaPr(10, 'CENTER', 0, 0, 0, 108, 0)}
+      ${makeParaPr(11, 'CENTER', 0, 0, 0, 120, 0)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
