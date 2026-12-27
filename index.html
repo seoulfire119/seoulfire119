@@ -29940,8 +29940,8 @@
                     if (lines === 1) line1Len = cur;
                     if (lines > 2) continue;
                     const fillRatio = line1Len / cap;
-                    // 윗줄이 오른쪽 선 가까이(93%~98.5%) 자연스럽게 채워지는 후보를 최우선 선택
-                    const score = (fillRatio <= 0.985 ? fillRatio * 100 : (0.985 - (fillRatio - 0.985) * 4) * 100) + (cand.r * 0.04);
+                    // 실제 한컴돋움 15pt 굵게 렌더링 오차(1~2%)를 감안해 97% 이하 안전 범위에서 윗줄이 가장 꽉 차는 후보 선택
+                    const score = (fillRatio <= 0.97 ? fillRatio * 100 : (0.97 - (fillRatio - 0.97) * 8) * 100) + (cand.r * 0.04);
                     if (score > bestScore) {
                         bestScore = score;
                         bestR = cand.r;
@@ -29950,10 +29950,10 @@
                 }
                 return { r: bestR, s: bestS };
             };
-            const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 33.4, 0.4, 94, -2);
+            const blueBoxFit = fitUniformTwoLine(d.blueBoxText, 31.2, 0.4, 94, -2);
             const blueBoxRatio = blueBoxFit.r;
             const blueBoxSpacing = blueBoxFit.s;
-            const overviewFit = fitUniformTwoLine(d.overviewText, 32.3, 5.55, 94, -2);
+            const overviewFit = fitUniformTwoLine(d.overviewText, 31.0, 5.55, 94, -2);
             const overviewRatio = overviewFit.r;
             const overviewSpacing = overviewFit.s;
             let titleRatio = 95, titleSpacing = -6;
