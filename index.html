@@ -24146,25 +24146,38 @@
                     lastRenderedBldQuery = finalAddrToSet;
                 }
 
-                // 1번 구/동 명칭에 구 정보가 없거나 주소가 변경된 경우 새 건축물의 구 정보로 갱신
-                if (titleLocInput) {
-                    const curLoc = titleLocInput.value.trim();
-                    const guCheck = extractDistrictOnly(curLoc);
-                    const needNewGu = addrChanged || !guCheck || (!guCheck.endsWith('구') && !guCheck.endsWith('시') && !guCheck.endsWith('군'));
-                    if (needNewGu) {
-                        const guMatch = `${jibunAddr} ${roadAddr} ${searchedText}`.match(/(종로구|중구|용산구|성동구|광진구|동대문구|중랑구|성북구|강북구|도봉구|노원구|은평구|서대문구|마포구|양천구|강서구|구로구|금천구|영등포구|동작구|관악구|서초구|강남구|송파구|강동구|[가-힣]{1,5}구)/);
-                        if (guMatch) {
-                            titleLocInput.value = guMatch[1];
-                        }
-                    }
-                }
-
                 const strctNm = (it.strctCdNm || it.etcStrct || '').trim() || '철근콘크리트구조';
                 const grndFlr = it.grndFlrCnt || '1';
                 const ugrndFlr = it.ugrndFlrCnt || '0';
                 const totArea = it.totArea || '';
                 const useAprDay = it.useAprDay || '';
                 const ledgerType = currentFacilitySelectedBld.ledgerType || resolveBuildingLedgerType(it, `${roadAddr} ${jibunAddr}`);
+
+                const aptHallBadgeEl = document.getElementById('bldLedgerAptHallBadge');
+                const badgeHallTxt = (aptHallBadgeEl && aptHallBadgeEl.style.display !== 'none') ? aptHallBadgeEl.textContent.trim() : '';
+                const resolvedHallType = (
+                    (currentFacilitySelectedBld && currentFacilitySelectedBld.aptHallType) ||
+                    badgeHallTxt ||
+                    (typeof detectApartmentHallType === 'function' ? detectApartmentHallType(it, ledgerType, (it.bldNm || currentFacilitySelectedBld.bldName || '').trim()) : '')
+                ).trim();
+                const isAptBuilding = /아파트/.test(ledgerType) || /아파트/.test(it.mainPurpsCdNm || '') || /아파트/.test(it.etcPurps || '') || Boolean(resolvedHallType);
+
+                // 1번 구/동 명칭 갱신 (아파트인 경우 'OO구 아파트(복도식)' / 'OO구 아파트(계단식)' 자동 표기)
+                if (titleLocInput) {
+                    const curLoc = titleLocInput.value.trim();
+                    const guCheck = extractDistrictOnly(curLoc);
+                    const hasValidGu = Boolean(guCheck && (guCheck.endsWith('구') || guCheck.endsWith('시') || guCheck.endsWith('군')));
+                    const guMatch = `${jibunAddr} ${roadAddr} ${searchedText}`.match(/(종로구|중구|용산구|성동구|광진구|동대문구|중랑구|성북구|강북구|도봉구|노원구|은평구|서대문구|마포구|양천구|강서구|구로구|금천구|영등포구|동작구|관악구|서초구|강남구|송파구|강동구|[가-힣]{1,5}구)/);
+                    const resolvedGu = (addrChanged || !hasValidGu) ? (guMatch ? guMatch[1] : (hasValidGu ? guCheck : '')) : guCheck;
+
+                    if (isAptBuilding && resolvedHallType) {
+                        titleLocInput.value = resolvedGu ? `${resolvedGu} 아파트(${resolvedHallType})` : `아파트(${resolvedHallType})`;
+                    } else if (addrChanged || !hasValidGu) {
+                        if (guMatch) {
+                            titleLocInput.value = guMatch[1];
+                        }
+                    }
+                }
 
                 applyFetchedBuildingDataToTab(
                     activeTabId,
@@ -31271,7 +31284,7 @@
       ${makeParaPr(9, 'LEFT', 0, 0, 60, 145, 0)}
       ${makeParaPr(10, 'CENTER', 0, 0, 0, 108, 0)}
       ${makeParaPr(11, 'CENTER', 0, 0, 0, 120, 0)}
-      ${makeParaPr(12, 'LEFT', 0, 0, 60, 138, -6800)}
+      ${makeParaPr(12, 'LEFT', 0, 0, 60, 138, -7600)}
     </hh:paraProperties>
     <hh:styles itemCnt="1">
       <hh:style id="0" type="PARA" name="바탕글" engName="Normal" paraPrIDRef="0" charPrIDRef="0" nextStyleIDRef="0" langID="1042" lockForm="0"/>
