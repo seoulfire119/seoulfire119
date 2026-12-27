@@ -2707,6 +2707,115 @@
         .hwpx-stage-opt.selected .opt-sub {
             color: #2563eb;
         }
+        .hwpx-opt-group-label {
+            font-size: 12px;
+            font-weight: 800;
+            color: #475569;
+            margin: 10px 0 6px 2px;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .hwpx-type-options {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 7px;
+            margin: 0 0 8px 0;
+        }
+        .hwpx-type-opt {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            padding: 11px 4px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            background: #f1f5f9;
+            color: #475569;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            opacity: 0.78;
+            transition: all 0.14s ease;
+        }
+        .hwpx-type-opt:hover {
+            opacity: 0.96;
+            border-color: #94a3b8;
+            background: #e2e8f0;
+        }
+        .hwpx-type-opt .type-sub {
+            font-size: 9.5px;
+            font-weight: 700;
+            color: #64748b;
+            line-height: 1.1;
+        }
+        .hwpx-type-opt.selected {
+            opacity: 1;
+            border-color: #0f766e;
+            background: #0d9488;
+            color: #ffffff;
+            transform: scale(1.02);
+            box-shadow: 0 3px 10px rgba(13, 148, 136, 0.32);
+        }
+        .hwpx-type-opt[data-type="화재"].selected {
+            border-color: #c2410c;
+            background: #ea580c;
+            box-shadow: 0 3px 10px rgba(234, 88, 12, 0.32);
+        }
+        .hwpx-type-opt[data-type="구조"].selected {
+            border-color: #1d4ed8;
+            background: #2563eb;
+            box-shadow: 0 3px 10px rgba(37, 99, 235, 0.32);
+        }
+        .hwpx-type-opt[data-type="구급"].selected {
+            border-color: #047857;
+            background: #059669;
+            box-shadow: 0 3px 10px rgba(5, 150, 105, 0.32);
+        }
+        .hwpx-type-opt[data-type="기타"].selected {
+            border-color: #6d28d9;
+            background: #7c3aed;
+            box-shadow: 0 3px 10px rgba(124, 58, 237, 0.32);
+        }
+        .hwpx-type-opt.selected .type-sub {
+            color: rgba(255, 255, 255, 0.88);
+        }
+        .hwpx-etc-sub-options {
+            display: none;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin: 0 0 12px 0;
+            padding: 8px;
+            border-radius: 10px;
+            background: #f5f3ff;
+            border: 1.5px dashed #c4b5fd;
+        }
+        .hwpx-etc-sub-options.open {
+            display: grid;
+        }
+        .hwpx-etc-opt {
+            padding: 9px 8px;
+            border-radius: 8px;
+            border: 2px solid #ddd6fe;
+            background: #ffffff;
+            color: #5b21b6;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: all 0.14s ease;
+        }
+        .hwpx-etc-opt:hover {
+            border-color: #8b5cf6;
+            background: #ede9fe;
+        }
+        .hwpx-etc-opt.selected {
+            border-color: #5b21b6;
+            background: #7c3aed;
+            color: #ffffff;
+            box-shadow: 0 3px 9px rgba(124, 58, 237, 0.28);
+        }
     </style>
 </head>
 <body>
@@ -4026,16 +4135,42 @@
             </div>
         </div>
 
-        <!-- 한글 보고서 발령 단계 선택 모달 -->
+        <!-- 한글 보고서 생성 옵션 선택 모달 -->
         <div id="hwpxStageModal" class="modal hidden">
-            <div class="modal-body" style="max-width: 340px;">
-                <h3>📄 한글 보고서 발령 구분 선택</h3>
-                <div class="hwpx-stage-options">
+            <div class="modal-body" style="max-width: 420px;">
+                <h3>📄 한글 보고서 생성 옵션 선택</h3>
+                <div class="hwpx-opt-group-label">
+                    <span>1. 재난유형</span>
+                    <span id="hwpxAutoDetectBadge" style="font-size: 10.5px; color: #0f766e; font-weight: 700;">자동 감지됨</span>
+                </div>
+                <div class="hwpx-type-options">
+                    <button type="button" class="hwpx-type-opt selected" data-type="화재" id="hwpxTypeFireBtn">
+                        <span>🔥 화재</span>
+                    </button>
+                    <button type="button" class="hwpx-type-opt" data-type="구조" id="hwpxTypeRescueBtn">
+                        <span>🛟 구조</span>
+                    </button>
+                    <button type="button" class="hwpx-type-opt" data-type="구급" id="hwpxTypeEmsBtn">
+                        <span>🚑 구급</span>
+                    </button>
+                    <button type="button" class="hwpx-type-opt" data-type="기타" id="hwpxTypeEtcBtn">
+                        <span>⚙️ 기타</span>
+                        <span class="type-sub">산불·가스누출</span>
+                    </button>
+                </div>
+                <div class="hwpx-etc-sub-options" id="hwpxEtcSubOptions">
+                    <button type="button" class="hwpx-etc-opt selected" data-subtype="산불" id="hwpxEtcWildfireBtn">🏔️ 산불</button>
+                    <button type="button" class="hwpx-etc-opt" data-subtype="가스누출" id="hwpxEtcGasBtn">☣️ 가스누출</button>
+                </div>
+                <div class="hwpx-opt-group-label" style="margin-top: 12px;">
+                    <span>2. 발령구분</span>
+                </div>
+                <div class="hwpx-stage-options" style="margin-top: 4px;">
                     <button type="button" class="hwpx-stage-opt selected" data-stage="긴급지원단" id="hwpxOptSupportBtn">
                         <span>🚨 긴급지원단</span>
                     </button>
                     <button type="button" class="hwpx-stage-opt" data-stage="대응1단계" id="hwpxOptStage1Btn">
-                        <span>🔥 대응1단계</span>
+                        <span>🔥 대응단계</span>
                     </button>
                 </div>
                 <div class="modal-btns">
@@ -30544,7 +30679,7 @@
             }
         }
 
-        function collectReportDataForHwpx(issueStageOverride = '') {
+        function collectReportDataForHwpx(issueStageOverride = '', reportTypeOverride = '') {
             const now = new Date();
             const days = ['일', '월', '화', '수', '목', '금', '토'];
             const yyyy = now.getFullYear();
@@ -30556,8 +30691,15 @@
             const mi = String(now.getMinutes()).padStart(2, '0');
 
             // 1번 제목 및 단계 (예: 종로구 일반건축물 화재 대응 보고(1보))
-            const disasterType = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
-            const isRescue = (disasterType === '구조');
+            const rawDisasterType = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
+            const ovType = String(reportTypeOverride || '').trim();
+            const disasterType = (ovType === '화재' || ovType === '산불')
+                ? '화재'
+                : ((ovType === '구조' || ovType === '가스누출')
+                    ? '구조'
+                    : (ovType === '구급' ? '구급' : rawDisasterType));
+            const isEms = (disasterType === '구급');
+            const isRescue = (disasterType === '구조') || isEms;
             const titleLoc = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
             const stepRaw = (titleStepInput && titleStepInput.value) ? titleStepInput.value.trim() : '';
             const stepLabel = stepRaw || '1보';
@@ -30721,8 +30863,10 @@
             const titleMtnName = extractMountainName(titleLoc);
             const sec1MtnName = /산불/.test(sec1TextForStage) ? extractMountainName(sec1TextForStage) : '';
             const wildfireMtnName = titleMtnName || sec1MtnName || 'OO산';
-            const isWildfire = !isRescue && (Boolean(titleMtnName) || /산불/.test(titleLoc) || /산불/.test(sec1TextForStage));
-            const isGasLeak = isRescue && /(?:가스|누출|방출)/.test(titleLoc);
+            const autoWildfire = !isRescue && (Boolean(titleMtnName) || /산불/.test(titleLoc) || /산불/.test(sec1TextForStage) || (typeof currentBldOverviewMode !== 'undefined' && currentBldOverviewMode === 'mountain'));
+            const autoGasLeak = isRescue && !isEms && /(?:가스|누출|방출)/.test(titleLoc);
+            const isWildfire = (ovType === '산불') ? true : ((ovType && ovType !== '산불') ? false : autoWildfire);
+            const isGasLeak = (ovType === '가스누출') ? true : ((ovType && ovType !== '가스누출') ? false : autoGasLeak);
             const placeWordRe = /(?:구|동|로|길|가|아파트|아파트\([^)]+\)|건축물|공장|창고|상가|주택|빌딩|타워|센터|병원|학교|시장|역|터널|교량|지하차도|시설|단지|오피스텔|모텔|호텔|백화점|마트|주유소|충전소|발전소|변전소|주차장|공사장|작업장|연구소|실험실)$/;
             let gasPlacePrefix = subjectPrefix;
             let gasSubstance = 'OOO';
@@ -30753,18 +30897,22 @@
                 : ((/누출/.test(titleLoc) && !/방출/.test(titleLoc)) ? '누출' : '누출(방출)');
             const blueBoxText = isGasLeak
                 ? ` ${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생함에 따라, 다수 인명피해 방지를 위하여 대피유도 및 안전조치에 총력 대응한 사고임`
-                : (isRescue
-                    ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
-                    : (isWildfire
-                        ? ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
-                        : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`));
+                : (isEms
+                    ? ` ${subjectPrefix}에서 구급사고가 발생함에 따라, ${issueTarget} 신속한 응급처치 및 병원이송에 총력 대응한 사고임`
+                    : (isRescue
+                        ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
+                        : (isWildfire
+                            ? ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
+                            : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`)));
             const overviewText = isGasLeak
                 ? `${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생, 가스 누출 차단 및 주변 안전조치 등 대응한 사고임`
-                : (isRescue
-                    ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
-                    : (isWildfire
-                        ? `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지에 총력 대응한 사고임`
-                        : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`));
+                : (isEms
+                    ? `${subjectPrefix}에서 구급사고가 발생, 다수 사상자 대응을 위해 ${issueTarget} 응급처치 및 병원이송에 주력한 사고임`
+                    : (isRescue
+                        ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
+                        : (isWildfire
+                            ? `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지에 총력 대응한 사고임`
+                            : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`)));
 
             if (timelineRaw.length > 0) {
                 const anchor = timelineRaw[0].mins;
@@ -30818,6 +30966,7 @@
 
             return {
                 isRescue,
+                isEms,
                 isGasLeak,
                 gasSubstance,
                 isWildfire,
@@ -30922,11 +31071,13 @@
             const overviewSpacing = overviewFit.s;
             const focusText = d.isGasLeak
                 ? '① 누출량 확인, 이격거리 검토  ② 가스관계자와 대응방안 수립'
-                : (d.isRescue
-                    ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선'
-                    : (d.isWildfire
-                        ? '① 신속한 화재진압 및 연소확대 방지  ② 용수 공급 체계 구축'
-                        : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파'));
+                : (d.isEms
+                    ? '① 신속한 중증도 분류 및 응급처치  ② 다수 사상자 분산 이송'
+                    : (d.isRescue
+                        ? '① 2차 사고 방지 및 대원 안전확보  ② 인명탐색 및 구조 최우선'
+                        : (d.isWildfire
+                            ? '① 신속한 화재진압 및 연소확대 방지  ② 용수 공급 체계 구축'
+                            : '① 신속한 인명구조 및 연소확대 방지  ② 유관기관 상황전파')));
             let focusVLen = 0;
             for (const ch of focusText) focusVLen += (/[가-힣①-⑮]/.test(ch)) ? 1.0 : 0.50;
             let focusRatio = 100, focusSpacing = 0;
@@ -31275,12 +31426,12 @@
   ${multiRunPara([{ c: 6, t: 'ㅇ (상황전파) ' }, { c: 30, t: '선착대 도착 시 상황전파 및 다수 기관 통합 대응' }, { c: 31, t: '(市, 경찰, 구청 등)' }], 4)}
   ${d.isGasLeak
       ? multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: ' 투입 대피유도 및 가스측정' }], 14)
-        + para(`⤷ ${d.gasSubstance || 'OOO'} 측정(초기 누출장소 주변 000ppm), 진압대 주변 미분무 희석 방수`, 47, 13)
+        + para(`  ⤷ ${d.gasSubstance || 'OOO'} 측정(초기 누출장소 주변 000ppm), 진압대 주변 미분무 희석 방수`, 47, 13)
       : multiRunPara([{ c: 6, t: 'ㅇ (구조진압) ' }, { c: 36, t: '다수 소방력' }, { c: 37, t: d.forceSummary }, { c: 36, t: d.isRescue ? ' 투입 인명탐색 및 구조 실시' : (d.isWildfire ? ' 투입 화재진압 및 드론운영 실시' : ' 투입 화재진압 및 인명구조 실시') }], 4)}
   ${d.isWildfire ? multiRunPara([{ c: 6, t: 'ㅇ (자원관리) ' }, { c: 32, t: '다수기관 대규모 자원 효율적 관리 위한 자원대기소 운영' }], 4) : para('ㅇ (응급의료) 인명피해 발생 대비 임시의료소 운영 및 응급의료 제공', 6, 4)}
   ${d.isGasLeak
       ? multiRunPara([{ c: 6, t: 'ㅇ (현장통제) ' }, { c: 38, t: '누출가스 피해방지를 위한 통제선 설치 및 주변통제' }], 14)
-        + para('⤷ OOO 주변 통제선 설치(1차 00m / 2차 00m / 3차 00m)', 47, 13)
+        + para('  ⤷ OOO 주변 통제선 설치(1차 00m / 2차 00m / 3차 00m)', 47, 13)
       : multiRunPara([{ c: 6, t: 'ㅇ (현장통제) ' }, { c: 38, t: '2차 피해 방지를 위한 현장통제 및 주변 교통통제' }], 4)}
 </hs:sec>`;
 
@@ -31497,20 +31648,81 @@
 
         const generateHwpReportBtn = document.getElementById('generateHwpReportBtn');
         const hwpxStageModal = document.getElementById('hwpxStageModal');
+        const hwpxTypeFireBtn = document.getElementById('hwpxTypeFireBtn');
+        const hwpxTypeRescueBtn = document.getElementById('hwpxTypeRescueBtn');
+        const hwpxTypeEmsBtn = document.getElementById('hwpxTypeEmsBtn');
+        const hwpxTypeEtcBtn = document.getElementById('hwpxTypeEtcBtn');
+        const hwpxEtcSubOptions = document.getElementById('hwpxEtcSubOptions');
+        const hwpxEtcWildfireBtn = document.getElementById('hwpxEtcWildfireBtn');
+        const hwpxEtcGasBtn = document.getElementById('hwpxEtcGasBtn');
+        const hwpxAutoDetectBadge = document.getElementById('hwpxAutoDetectBadge');
         const hwpxOptSupportBtn = document.getElementById('hwpxOptSupportBtn');
         const hwpxOptStage1Btn = document.getElementById('hwpxOptStage1Btn');
         const hwpxStageCancelBtn = document.getElementById('hwpxStageCancelBtn');
         const hwpxStageConfirmBtn = document.getElementById('hwpxStageConfirmBtn');
         let selectedHwpxIssueStage = '긴급지원단';
+        let selectedHwpxReportType = '화재'; // '화재' | '구조' | '구급' | '산불' | '가스누출'
+        let lastHwpxEtcSubType = '산불';
+
+        function updateHwpxConfirmButtonUi() {
+            if (!hwpxStageConfirmBtn) return;
+            const stageLabel = (selectedHwpxIssueStage === '대응1단계') ? '대응단계' : '긴급지원단';
+            hwpxStageConfirmBtn.textContent = `확인 (${selectedHwpxReportType} · ${stageLabel} 생성)`;
+            hwpxStageConfirmBtn.style.background = (selectedHwpxIssueStage === '대응1단계') ? '#dc2626' : '#2563eb';
+        }
+
+        function setSelectedHwpxReportType(type, isAuto = false) {
+            const validTypes = ['화재', '구조', '구급', '산불', '가스누출'];
+            selectedHwpxReportType = validTypes.includes(type) ? type : '화재';
+            const isEtc = (selectedHwpxReportType === '산불' || selectedHwpxReportType === '가스누출');
+            if (isEtc) lastHwpxEtcSubType = selectedHwpxReportType;
+            if (hwpxTypeFireBtn) hwpxTypeFireBtn.classList.toggle('selected', selectedHwpxReportType === '화재');
+            if (hwpxTypeRescueBtn) hwpxTypeRescueBtn.classList.toggle('selected', selectedHwpxReportType === '구조');
+            if (hwpxTypeEmsBtn) hwpxTypeEmsBtn.classList.toggle('selected', selectedHwpxReportType === '구급');
+            if (hwpxTypeEtcBtn) hwpxTypeEtcBtn.classList.toggle('selected', isEtc);
+            if (hwpxEtcSubOptions) hwpxEtcSubOptions.classList.toggle('open', isEtc);
+            if (hwpxEtcWildfireBtn) hwpxEtcWildfireBtn.classList.toggle('selected', selectedHwpxReportType === '산불');
+            if (hwpxEtcGasBtn) hwpxEtcGasBtn.classList.toggle('selected', selectedHwpxReportType === '가스누출');
+            if (hwpxAutoDetectBadge) {
+                hwpxAutoDetectBadge.textContent = isAuto ? `자동 감지: ${selectedHwpxReportType}` : `직접 선택: ${selectedHwpxReportType}`;
+                hwpxAutoDetectBadge.style.color = isAuto ? '#0f766e' : '#7c3aed';
+            }
+            updateHwpxConfirmButtonUi();
+        }
 
         function setSelectedHwpxIssueStage(stage) {
             selectedHwpxIssueStage = (stage === '대응1단계') ? '대응1단계' : '긴급지원단';
             if (hwpxOptSupportBtn) hwpxOptSupportBtn.classList.toggle('selected', selectedHwpxIssueStage === '긴급지원단');
             if (hwpxOptStage1Btn) hwpxOptStage1Btn.classList.toggle('selected', selectedHwpxIssueStage === '대응1단계');
-            if (hwpxStageConfirmBtn) {
-                hwpxStageConfirmBtn.textContent = `확인 (${selectedHwpxIssueStage} 생성)`;
-                hwpxStageConfirmBtn.style.background = (selectedHwpxIssueStage === '대응1단계') ? '#dc2626' : '#2563eb';
+            updateHwpxConfirmButtonUi();
+        }
+
+        function detectDefaultHwpxReportType() {
+            const dType = (titleTypeSelect && titleTypeSelect.value) ? titleTypeSelect.value.trim() : '화재';
+            const locTxt = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
+            const addrTxt = (eventAddrInput && eventAddrInput.value) ? eventAddrInput.value.trim() : '';
+            const sec1Txt = (pSection1 && pSection1.value) ? pSection1.value : '';
+            const sec2Txt = (pSection2 && pSection2.value) ? pSection2.value : '';
+            const safetyTxt = (safetyMapRawInput && safetyMapRawInput.value) ? safetyMapRawInput.value : '';
+            const combinedAll = `${locTxt} ${addrTxt} ${sec1Txt} ${sec2Txt} ${safetyTxt}`;
+
+            const nonMountainSanRe = /^(?:생산|자산|부동산|수산|축산|농산|물산|전산|탄산|확산|해산|파산|도산|부산|울산|용산)$/;
+            let hasMountain = (typeof currentBldOverviewMode !== 'undefined' && currentBldOverviewMode === 'mountain') || /산불/.test(combinedAll);
+            if (!hasMountain && locTxt) {
+                for (const m of locTxt.matchAll(/(?:^|[\s,(])([가-힣]{1,6}산)(?=[\s,.)]|$|에서|인근|부근|일대|정상|등산로|자락)/g)) {
+                    if (m[1] && !nonMountainSanRe.test(m[1])) { hasMountain = true; break; }
+                }
             }
+
+            const hasGasLeak = /(?:가스|누출|방출)/.test(locTxt)
+                || /(?:가스\s*(?:누출|방출)|암모니아\s*(?:누출|방출)|염소\s*(?:누출|방출)|유해화학물질\s*(?:누출|방출))/.test(combinedAll);
+
+            if (dType === '구조' && hasGasLeak) return '가스누출';
+            if (dType !== '구조' && dType !== '구급' && hasMountain) return '산불';
+            if (dType === '구급') return '구급';
+            if (dType === '구조') return '구조';
+            if (hasGasLeak) return '가스누출';
+            return '화재';
         }
 
         function detectDefaultHwpxIssueStage() {
@@ -31528,10 +31740,10 @@
             return detected;
         }
 
-        async function executeHwpxReportGeneration(issueStage) {
+        async function executeHwpxReportGeneration(issueStage, reportType = '') {
             try {
                 flushReportUpdate();
-                const data = collectReportDataForHwpx(issueStage);
+                const data = collectReportDataForHwpx(issueStage, reportType);
                 const hwpxBytes = buildDisasterReportHwpxBytes(data);
                 const safeTitle = data.fullDocTitle.replace(/[\\/:*?"<>|]/g, '_').trim() || '재난상황_대응보고서';
                 const fileName = `${safeTitle}(${data.fileDateTag}).hwpx`;
@@ -31577,23 +31789,30 @@
             }
         }
 
+        if (hwpxTypeFireBtn) hwpxTypeFireBtn.addEventListener('click', () => setSelectedHwpxReportType('화재', false));
+        if (hwpxTypeRescueBtn) hwpxTypeRescueBtn.addEventListener('click', () => setSelectedHwpxReportType('구조', false));
+        if (hwpxTypeEmsBtn) hwpxTypeEmsBtn.addEventListener('click', () => setSelectedHwpxReportType('구급', false));
+        if (hwpxTypeEtcBtn) hwpxTypeEtcBtn.addEventListener('click', () => setSelectedHwpxReportType(lastHwpxEtcSubType || '산불', false));
+        if (hwpxEtcWildfireBtn) hwpxEtcWildfireBtn.addEventListener('click', () => setSelectedHwpxReportType('산불', false));
+        if (hwpxEtcGasBtn) hwpxEtcGasBtn.addEventListener('click', () => setSelectedHwpxReportType('가스누출', false));
         if (hwpxOptSupportBtn) hwpxOptSupportBtn.addEventListener('click', () => setSelectedHwpxIssueStage('긴급지원단'));
         if (hwpxOptStage1Btn) hwpxOptStage1Btn.addEventListener('click', () => setSelectedHwpxIssueStage('대응1단계'));
         if (hwpxStageCancelBtn) hwpxStageCancelBtn.addEventListener('click', () => closeModal(hwpxStageModal));
         if (hwpxStageConfirmBtn) {
             hwpxStageConfirmBtn.addEventListener('click', async () => {
                 closeModal(hwpxStageModal);
-                await executeHwpxReportGeneration(selectedHwpxIssueStage);
+                await executeHwpxReportGeneration(selectedHwpxIssueStage, selectedHwpxReportType);
             });
         }
         if (generateHwpReportBtn) {
             generateHwpReportBtn.addEventListener('click', () => {
                 if (hwpxStageModal) {
+                    setSelectedHwpxReportType(detectDefaultHwpxReportType(), true);
                     setSelectedHwpxIssueStage(detectDefaultHwpxIssueStage());
                     openModal(hwpxStageModal);
                     hwpxStageConfirmBtn?.focus();
                 } else {
-                    executeHwpxReportGeneration('긴급지원단');
+                    executeHwpxReportGeneration('긴급지원단', detectDefaultHwpxReportType());
                 }
             });
         }
