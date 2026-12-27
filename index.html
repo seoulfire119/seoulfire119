@@ -30211,7 +30211,7 @@
         )
       : ''}
   ${para(`ㅇ 장  소 : ${d.fullAddr}`, 6, 6)}
-  ${para(`ㅇ 개  요 : ${d.overviewText}`, 40, 6)}
+  ${multiRunPara([{ c: 6, t: 'ㅇ 개  요 : ' }, { c: 40, t: d.overviewText }], 6)}
   ${focusBoxTbl}
   ${bldOverviewTbl}
   ${multiRunPara([{ c: 7, t: '□ ' }, { c: 13, t: '피해현황 : 인명피해 - 확인중 / 재산피해 - 조사중' }], 3)}
