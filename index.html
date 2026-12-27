@@ -30705,10 +30705,10 @@
             const stepLabel = stepRaw || '1보';
             const isRescueEndStep = isRescue && /상황\s*종료|현장\s*활동\s*종료|최종/.test(stepLabel);
             const displayStepLabel = isRescueEndStep ? '최종' : stepLabel;
-            const titleMainPrefix = `${titleLoc || '서울특별시'} ${disasterType} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
+            let titleMainPrefix = `${titleLoc || '서울특별시'} ${disasterType} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
             const titleStepSuffix = ` (${displayStepLabel})`;
             const titleStepIsRed = /초진|완진|최종/.test(displayStepLabel);
-            const fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
+            let fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
 
             // 제목 아래 파란색 박스 문구 & 발생개요 '개요' 문구
             const subjectPrefix = titleLoc || '서울특별시';
@@ -30867,6 +30867,20 @@
             const autoGasLeak = isRescue && !isEms && /(?:가스|누출|방출)/.test(titleLoc);
             const isWildfire = (ovType === '산불') ? true : ((ovType && ovType !== '산불') ? false : autoWildfire);
             const isGasLeak = (ovType === '가스누출') ? true : ((ovType && ovType !== '가스누출') ? false : autoGasLeak);
+            let wildfireSubject = subjectPrefix;
+            if (isWildfire) {
+                const cleanWfBase = titleLoc.replace(/\s*산불\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+                if (titleMtnName) {
+                    wildfireSubject = cleanWfBase || `${guName || '서울특별시'} ${wildfireMtnName}`.trim();
+                } else if (/OO산/.test(cleanWfBase)) {
+                    wildfireSubject = cleanWfBase;
+                } else {
+                    const locHead = cleanWfBase || guName || '서울특별시';
+                    wildfireSubject = `${locHead} ${wildfireMtnName}`.replace(/\s{2,}/g, ' ').trim();
+                }
+                titleMainPrefix = `${wildfireSubject} 화재 대응 보고`.replace(/\s{2,}/g, ' ').trim();
+                fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
+            }
             const placeWordRe = /(?:구|동|로|길|가|아파트|아파트\([^)]+\)|건축물|공장|창고|상가|주택|빌딩|타워|센터|병원|학교|시장|역|터널|교량|지하차도|시설|단지|오피스텔|모텔|호텔|백화점|마트|주유소|충전소|발전소|변전소|주차장|공사장|작업장|연구소|실험실)$/;
             let gasPlacePrefix = subjectPrefix;
             let gasSubstance = 'OOO';
@@ -30889,12 +30903,16 @@
                         gasPlacePrefix = bodyBeforeAction || subjectPrefix;
                     }
                 } else {
-                    gasPlacePrefix = bodyBeforeAction || subjectPrefix;
+                    gasPlacePrefix = bodyBeforeAction || guName || subjectPrefix;
                 }
             }
             const gasActionLabel = (/방출/.test(titleLoc) && !/누출/.test(titleLoc))
                 ? '방출'
                 : ((/누출/.test(titleLoc) && !/방출/.test(titleLoc)) ? '누출' : '누출(방출)');
+            if (isGasLeak) {
+                titleMainPrefix = `${gasPlacePrefix} ${gasSubstance} ${gasActionLabel} 대응 보고`.replace(/\s{2,}/g, ' ').trim();
+                fullDocTitle = `${titleMainPrefix}${titleStepSuffix}`;
+            }
             const blueBoxText = isGasLeak
                 ? ` ${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생함에 따라, 다수 인명피해 방지를 위하여 대피유도 및 안전조치에 총력 대응한 사고임`
                 : (isEms
@@ -30902,7 +30920,7 @@
                     : (isRescue
                         ? ` ${subjectPrefix}에서 사고가 발생함에 따라, ${issueTarget} 인명구조 및 다수 인명피해 방지를 위하여 총력 대응한 사고임`
                         : (isWildfire
-                            ? ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
+                            ? ` ${wildfireSubject}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압을 위해 ${issueTarget} 총력 대응한 사고임`
                             : ` ${subjectPrefix}에서 ${disasterType}가 발생함에 따라, 신속한 화재 진압과 인명구조를 위해 ${issueTarget} 총력 대응한 사고임`)));
             const overviewText = isGasLeak
                 ? `${gasPlacePrefix}에서 ${gasSubstance} ${gasActionLabel}이 발생, 가스 누출 차단 및 주변 안전조치 등 대응한 사고임`
@@ -30911,7 +30929,7 @@
                     : (isRescue
                         ? `${subjectPrefix}에서 사고가 발생, 다수 인명구조를 위해 ${issueTarget} 구조활동에 주력한 사고임`
                         : (isWildfire
-                            ? `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지에 총력 대응한 사고임`
+                            ? `${wildfireSubject}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지에 총력 대응한 사고임`
                             : `${subjectPrefix}에서 원인 미상의 ${disasterType}가 발생, 연소 확대 저지 및 인명구조에 총력 대응한 사고임`)));
 
             if (timelineRaw.length > 0) {
