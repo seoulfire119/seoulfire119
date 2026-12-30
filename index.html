@@ -30883,7 +30883,8 @@
                     : (ovType === '구급' ? '구급' : rawDisasterType));
             const isEms = (disasterType === '구급');
             const isRescue = (disasterType === '구조') || isEms;
-            const titleLoc = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
+            const rawTitleLoc = (titleLocInput && titleLocInput.value) ? titleLocInput.value.trim() : '';
+            const titleLoc = rawTitleLoc.replace(/아파트\s*\((?:계단식|복도식|복합식|혼합식)\)/g, '아파트').replace(/\s{2,}/g, ' ').trim();
             const stepRaw = (titleStepInput && titleStepInput.value) ? titleStepInput.value.trim() : '';
             const stepLabel = stepRaw || '1보';
             const isRescueEndStep = isRescue && /상황\s*종료|현장\s*활동\s*종료|최종/.test(stepLabel);
@@ -31130,18 +31131,8 @@
             const bldLedgerType = (selBld && selBld.ledgerType) ? selBld.ledgerType : (titleLoc.replace(/^[가-힣]{1,5}구\s*/, '').trim() || '');
             const hhldNum = bldItem ? ((parseInt(bldItem.hhldCnt || '0', 10) || 0) + (parseInt(bldItem.hoCnt || '0', 10) || 0)) : 0;
             let bldUsageTitle = bldLedgerType || ((bldItem && bldItem.mainPurpsCdNm) ? bldItem.mainPurpsCdNm : '-');
-            const aptHallBadgeNode = document.getElementById('bldLedgerAptHallBadge');
-            const badgeHallType = (aptHallBadgeNode && aptHallBadgeNode.style.display !== 'none') ? aptHallBadgeNode.textContent.trim() : '';
-            const resolvedAptHallType = (
-                (selBld && selBld.aptHallType) ||
-                (activeTabForAddr && activeTabForAddr.data && activeTabForAddr.data.bldAptHallType) ||
-                badgeHallType ||
-                (bldItem && typeof detectApartmentHallType === 'function' ? detectApartmentHallType(bldItem, bldLedgerType, rawBldNmForAddr) : '') ||
-                ''
-            ).trim();
-            if (resolvedAptHallType && /아파트/.test(bldUsageTitle) && !/\((?:계단식|복도식|복합식)\)/.test(bldUsageTitle)) {
-                bldUsageTitle = `${bldUsageTitle}(${resolvedAptHallType})`;
-            }
+            // 한글 보고서에서는 아파트 복도유형 괄호 표기 제외 (아파트만 표시)
+            bldUsageTitle = String(bldUsageTitle || '-').replace(/아파트\s*\((?:계단식|복도식|복합식|혼합식)\)/g, '아파트').trim();
             const bldStruct = (bldStructureInput && bldStructureInput.value.trim()) || (bldItem && (bldItem.strctCdNm || bldItem.etcStrct)) || '-';
             const bldFloorsRaw = (bldFloorsInput && bldFloorsInput.value.trim()) || (bldItem && bldItem.grndFlrCnt ? `${bldItem.grndFlrCnt}/${bldItem.ugrndFlrCnt || 0}` : '');
             let bldFloorsDisp = '';
