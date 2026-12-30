@@ -21129,7 +21129,13 @@
                         maxSingleFlrArea = area;
                     }
                     if (!isRoof) {
-                        if (/근린생활|의원|치과|한의원|음식점|고시원|소매점|학원|독서실|체력단련|산후조리|조산원/.test(pStr)) {
+                        const flrMainStr = String(f.mainPurpsCdNm || '').trim();
+                        const flrEtcStr = String(f.etcPurps || '').trim();
+                        const isNonCommMain = /공동주택|아파트|단독주택|다가구|다세대|연립주택|업무시설|오피스텔|교육연구|의료시설|노유자|숙박시설|판매시설|운동시설|문화\s*및\s*집회|종교시설|창고시설|공장|자동차관련|주차장/.test(flrMainStr);
+                        const isAccessoryOnlyRow = /주차장|차고|기계실|전기실|발전실|변전실|펌프실|보일러실|물탱크|대피소/.test(flrEtcStr) && !/근린생활|근생|음식점|소매점|사무소|의원|학원|점포|상가|미용|이용|세탁|고시원|독서실|체력단련|제과점/.test(flrEtcStr);
+                        const isCommMain = /근린생활|근생/.test(flrMainStr);
+                        const isCommEtc = !isNonCommMain && /근린생활|근생|의원|치과의원|한의원|음식점|제과점|소매점|점포|미용원|이용원|목욕장|세탁소|고시원|학원|독서실|체력단련|산후조리|조산원|노래연습장|단란주점|당구장|탁구장|부동산|금융업소|사무소|사진관|동물병원/.test(flrEtcStr);
+                        if ((isCommMain || isCommEtc) && !isAccessoryOnlyRow) {
                             commAreaSum += area;
                         }
                         if (/종교시설|종교집회장|종교|교회|성당|사찰|기도원|예배당|수녀원|수도원|봉안당/.test(pStr)) {
@@ -21354,9 +21360,23 @@
                     const dtPrefix = (ymd >= 19840701) ? "('84.7.1) " : '';
                     return { isInstalled: true, type: 'partial', text: '스프링클러 설치 (해당 층)', detail: makeSpDetail(`근린생활시설 ${dtPrefix}지하층·무창층·4층 이상인 층이 바닥면적 1,000㎡ 이상인 경우 해당 층`) };
                 }
-                const effectiveCommArea = commAreaSum > 0 ? Math.max(commAreaSum, totalAreaNum) : totalAreaNum;
+                // 소방시설법 시행령 별표4 (PDF p.5): 근린생활시설로 사용하는 부분의 '바닥면적의 합계'가 1,000㎡ 이상인 경우 모든 층
+                // 주의: 건물 전체 연면적(주차장·기계실·주택·비근생 포함)이 아니라 근린생활시설 용도 층의 바닥면적 합계(commAreaSum)로 판정
+                const hasFlrDataForComm = Array.isArray(flrItems) && flrItems.length > 0;
+                const effectiveCommArea = hasFlrDataForComm
+                    ? (commAreaSum > 0 ? commAreaSum : (!isComplexBld ? nonAccessoryFlrAreaSum : 0))
+                    : (!isComplexBld ? totalAreaNum : 0);
+                const effCommAreaDisp = (Math.round(effectiveCommArea * 10) / 10).toLocaleString();
                 if (ymd >= 20040530 && effectiveCommArea >= 1000) {
-                    return { isInstalled: true, type: 'simple', text: '간이 스프링클러 전층 설치', detail: makeSpDetail(`근린생활시설 ('04.5.30) 바닥면적의 합계가 1,000㎡ 이상 모든 층`) };
+                    const areaBasisNote = hasFlrDataForComm
+                        ? `근생 바닥면적 합계 ${effCommAreaDisp}㎡`
+                        : `연면적 ${effCommAreaDisp}㎡ (층별현황 미조회 추정)`;
+                    return {
+                        isInstalled: true,
+                        type: 'simple',
+                        text: '간이 스프링클러 전층 설치',
+                        detail: makeSpDetail(`근린생활시설 ('04.5.30) 바닥면적의 합계가 1,000㎡ 이상 모든 층 (${areaBasisNote})`)
+                    };
                 }
                 if (isPostpartum && ymd >= 20220225 && totalAreaNum < 600) {
                     return { isInstalled: true, type: 'simple', text: '간이 스프링클러 설치', detail: makeSpDetail(`근린생활시설 ('22.2.25) 조산원·산후조리원으로서 연면적 600㎡ 미만 시설`) };
@@ -21367,9 +21387,12 @@
                 if (isGosiwon) {
                     return { isInstalled: true, type: 'simple', text: '간이 스프링클러 설치 (고시원)', detail: makeSpDetail(`근린생활시설(고시원) 다중이용업소 간이스프링클러 의무 설치 대상`) };
                 }
+                const commSumSuffix = (hasFlrDataForComm && ymd >= 20040530) ? ` (근생 바닥면적 합계 ${effCommAreaDisp}㎡ < 1,000㎡)` : '';
                 const unmetComm = (ymd >= 20180128)
-                    ? "근린생활시설 ('18.1.28) 6층 이상 모든 층"
-                    : (ymd >= 20050101 ? "근린생활시설 ('05.1.1) 11층 이상 전층" : "근린생활시설 ('84.7.1) 지하·무창·4층 이상 바닥면적 1,000㎡ 이상 해당 층");
+                    ? `근린생활시설 ('18.1.28) 6층 이상 또는 ('04.5.30) 근생 바닥면적 합계 1,000㎡ 이상${commSumSuffix}`
+                    : (ymd >= 20040530
+                        ? `근린생활시설 ('04.5.30) 근생 바닥면적 합계 1,000㎡ 이상 또는 11층 이상${commSumSuffix}`
+                        : "근린생활시설 ('84.7.1) 지하·무창·4층 이상 바닥면적 1,000㎡ 이상 해당 층");
                 return { isInstalled: false, type: 'none', text: '', detail: makeSpDetail(unmetComm) };
             }
 
@@ -30219,15 +30242,15 @@
                         detail: '[적용기준: (`05.1.1) 업무시설 층수가 11층 이상인 경우 전층]'
                     };
                 }
-                if (grndFlr >= 6) {
+                if (ymd >= 19920728 && grndFlr >= 11) {
                     return {
                         isInstalled: true,
                         type: 'regular',
-                        text: '스프링클러 전층 설치',
-                        detail: '[적용기준: (`18.1.28) 업무시설 층수가 6층 이상인 경우 모든 층]'
+                        text: '스프링클러 11층 이상 설치',
+                        detail: '[적용기준: (`92.7.28) 업무시설 11층 이상인 것은 11층 이상인 층]'
                     };
                 }
-                if (grndFlr >= 4 && floorArea >= 1000) {
+                if ((grndFlr >= 4 || ugrndFlr >= 1) && floorArea >= 1000) {
                     return {
                         isInstalled: true,
                         type: 'regular',
@@ -30249,7 +30272,7 @@
                         detail: `[적용기준: (\`18.1.28) ${targetLabel} 층수가 6층 이상인 경우 모든 층]`
                     };
                 }
-                if (ymd >= 20050101 && ymd <= 20180126 && grndFlr >= 11) {
+                if (ymd >= 20050101 && grndFlr >= 11) {
                     return {
                         isInstalled: true,
                         type: 'regular',
@@ -30330,15 +30353,31 @@
                         detail: '[적용기준: 의료시설 (`18.1.28) 층수가 6층 이상인 경우 모든 층]'
                     };
                 }
-                if (totArea >= 600 || floorArea >= 600) {
+                if ((ymd >= 20190806 || (/정신의료|정신병원/.test(rawPurps) && ymd >= 20040530)) && (totArea >= 600 || floorArea >= 600)) {
                     return {
                         isInstalled: true,
                         type: 'regular',
-                        text: '스프링클러 설치',
-                        detail: '[적용기준: 의료시설 (`19.8.6) 바닥면적 600㎡ 이상 모든 층]'
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 의료시설 (`19.8.6) 바닥면적 합계 600㎡ 이상 모든 층]'
                     };
                 }
-                if (totArea > 0 && /입원실/.test(rawPurps)) {
+                if (ymd >= 20050101 && grndFlr >= 11) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 의료시설 (`05.1.1) 층수가 11층 이상인 경우 전층]'
+                    };
+                }
+                if ((grndFlr >= 4 || ugrndFlr >= 1) && floorArea >= 1000) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 설치 (해당 층)',
+                        detail: '[적용기준: 의료시설 지하층·무창층·4층 이상 바닥면적 1,000㎡ 이상 해당 층]'
+                    };
+                }
+                if (ymd >= 20190806 && totArea > 0 && /입원실/.test(rawPurps)) {
                     return {
                         isInstalled: true,
                         type: 'simple',
@@ -30396,23 +30435,39 @@
                         detail: '[적용기준: 숙박시설 (`05.1.1) 층수가 11층 이상 전층]'
                     };
                 }
-                if ((totArea >= 600 || floorArea >= 600) && ymd >= 20221201) {
+                if (ymd >= 20221201 && totArea >= 600) {
                     return {
                         isInstalled: true,
                         type: 'regular',
-                        text: '스프링클러 설치',
-                        detail: '[적용기준: 숙박시설 (`22.12.1) 바닥면적 600㎡ 이상 모든 층]'
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 숙박시설 (`22.12.1) 바닥면적 합계 600㎡ 이상 모든 층]'
                     };
                 }
-                if ((totArea >= 300 || floorArea >= 300) && (totArea < 600 || floorArea < 600)) {
+                if (ymd >= 19840701 && grndFlr >= 11) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 숙박시설 (`84.7.1) 11층 이상 여관·호텔 전층]'
+                    };
+                }
+                if ((grndFlr >= 4 || ugrndFlr >= 1) && floorArea >= 1000) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 설치 (해당 층)',
+                        detail: '[적용기준: 숙박시설 지하층·무창층·4층 이상 바닥면적 1,000㎡ 이상 해당 층]'
+                    };
+                }
+                if (ymd >= 20221201 && totArea >= 300 && totArea < 600) {
                     return {
                         isInstalled: true,
                         type: 'simple',
-                        text: '간이 스프링클러 설치',
-                        detail: '[적용기준: 숙박시설 바닥면적 300~600㎡ 미만]'
+                        text: '간이 스프링클러 전층 설치',
+                        detail: '[적용기준: 숙박시설 (`22.12.1) 바닥면적 합계 300㎡ 이상 600㎡ 미만]'
                     };
                 }
-                return { isInstalled: false, type: 'none', text: '', detail: '숙박시설 - 300㎡ 미만 설치 의무 제외' };
+                return { isInstalled: false, type: 'none', text: '', detail: '숙박시설 - 설치 기준 미달로 설치 의무 제외' };
             }
 
             // [근린생활시설]
@@ -30442,7 +30497,31 @@
                         };
                     }
                 }
-                if (/입원실/.test(rawPurps) && /의원|치과|한의원/.test(rawPurps)) {
+                if (ymd >= 20050101 && grndFlr >= 11) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 전층 설치',
+                        detail: '[적용기준: 근린생활시설 (`05.1.1) 층수가 11층 이상인 경우 전층]'
+                    };
+                }
+                if ((grndFlr >= 4 || ugrndFlr >= 1) && floorArea >= 1000) {
+                    return {
+                        isInstalled: true,
+                        type: 'regular',
+                        text: '스프링클러 설치 (해당 층)',
+                        detail: '[적용기준: 근린생활시설 (`84.7.1) 지하층·무창층·4층 이상 바닥면적 1,000㎡ 이상 해당 층]'
+                    };
+                }
+                if (ymd >= 20040530 && totArea >= 1000) {
+                    return {
+                        isInstalled: true,
+                        type: 'simple',
+                        text: '간이 스프링클러 전층 설치',
+                        detail: '[적용기준: 근린생활시설 (`04.5.30) 바닥면적의 합계가 1,000㎡ 이상 모든 층]'
+                    };
+                }
+                if (ymd >= 20190806 && /입원실/.test(rawPurps) && /의원|치과|한의원/.test(rawPurps)) {
                     return {
                         isInstalled: true,
                         type: 'simple',
@@ -30450,16 +30529,7 @@
                         detail: '[적용기준: 의원급 (`19.8.6) 입원실이 있는 시설]'
                     };
                 }
-                // 바닥면적의 합계가 1,000㎡ 이상 모든 층: 연면적이 아닌 각 층 바닥면적(또는 단층 바닥면적)이 1,000㎡ 이상일 때만 적용!
-                if (floorArea >= 1000) {
-                    return {
-                        isInstalled: true,
-                        type: 'simple',
-                        text: '간이 스프링클러 설치',
-                        detail: '[적용기준: 근린생활시설 (`04.5.30) 바닥면적 1,000㎡ 이상 모든 층]'
-                    };
-                }
-                return { isInstalled: false, type: 'none', text: '', detail: '근린생활시설 - 6층 미만 및 각 층 바닥면적(1,000㎡) 기준 미달로 설치 의무 제외' };
+                return { isInstalled: false, type: 'none', text: '', detail: '근린생활시설 - 6층 미만 및 근생 바닥면적 합계(1,000㎡) 기준 미달로 설치 의무 제외' };
             }
 
             // [지하상가] (판매시설보다 우선 판정 - PDF p.33 연면적 1,000㎡ 이상)
