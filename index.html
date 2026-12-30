@@ -22234,6 +22234,7 @@
         let activeBldDetailRenderSeq = 0;
         let activeBldDetailBgPromise = Promise.resolve();
         let activeBldDetailBgPending = false;
+        let activeBldFlrRetryTimer = null;
 
         async function renderBuildingDetailInFacility(matchObj, siblingMatches = null, userSelectedDong = false) {
             if (Array.isArray(siblingMatches) && siblingMatches.length > 0) {
@@ -22784,22 +22785,49 @@
                 return isSingleBuilding ? scopedList : [];
             };
 
-            const fetchFlrReliably = async () => {
+            if (activeBldFlrRetryTimer) {
+                clearTimeout(activeBldFlrRetryTimer);
+                activeBldFlrRetryTimer = null;
+            }
+
+            const clearLotFlrCaches = (lotKey) => {
+                lotFlrFullCache.delete(lotKey);
+                lotFlrInflightCache.delete(lotKey);
+                const sigTag = `sigunguCd=${sigunguCd}&bjdongCd=${bjdongCd}`;
+                const bunTag = `bun=${bunPad}`;
+                for (const k of Array.from(openApiPageCache.keys())) {
+                    if (k.includes(BLD_HUB_FLR_API_URL) && k.includes(sigTag) && k.includes(bunTag)) {
+                        openApiPageCache.delete(k);
+                    }
+                }
+                for (const k of Array.from(openApiResponseCache.keys())) {
+                    if (k.includes(BLD_HUB_FLR_API_URL) && k.includes(sigTag) && k.includes(bunTag)) {
+                        openApiResponseCache.delete(k);
+                    }
+                }
+            };
+
+            const fetchFlrReliably = async (forceRefresh = false) => {
                 const lotKey = `${sigunguCd}|${bjdongCd}|${platGbRaw}|${bunPad}|${jiPad}`;
-                if (lotFlrFullCache.has(lotKey)) {
-                    return lotFlrFullCache.get(lotKey);
+                if (forceRefresh) {
+                    clearLotFlrCaches(lotKey);
+                } else {
+                    if (lotFlrFullCache.has(lotKey)) {
+                        return lotFlrFullCache.get(lotKey);
+                    }
+                    if (lotFlrInflightCache.has(lotKey)) {
+                        return lotFlrInflightCache.get(lotKey);
+                    }
                 }
-                if (lotFlrInflightCache.has(lotKey)) {
-                    return lotFlrInflightCache.get(lotKey);
-                }
+                const pageTimeout = forceRefresh ? 9500 : 7000;
                 const task = (async () => {
                     // 대지구분(platGbCd: 대지0 / 산1)을 정확히 지정하고 totalCount 기준으로 끝 페이지까지 전체 수집
-                    let items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, true, true), 7000, 20);
+                    let items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, true, true), pageTimeout, 20);
                     if (!items || items.length === 0) {
-                        items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, false, true), 7000, 20);
+                        items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, false, true), pageTimeout, 20);
                     }
                     if (!items || items.length === 0) {
-                        items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, false, false), 7000, 20);
+                        items = await fetchOpenApiAllPages((p) => buildFlrUrl(p, false, false), pageTimeout, 20);
                     }
                     items = items || [];
                     if (items.length > 0) {
@@ -22813,15 +22841,52 @@
                 return task;
             };
 
-            // (A) 층별현황 도착 즉시 표 렌더링 + 6번 용도 맵 갱신 + 스프링클러/소방시설 정밀 보정
-            activeBldDetailBgPending = true;
-            const flrBgTask = fetchFlrReliably().then((flrItems) => {
+            const FLR_BG_RETRY_DELAYS = [3000, 6000, 10000];
+            const scheduleFlrBgRetry = (attemptIdx) => {
+                if (myRenderSeq !== activeBldDetailRenderSeq) return;
+                if (attemptIdx >= FLR_BG_RETRY_DELAYS.length) return;
+                if (activeBldFlrRetryTimer) clearTimeout(activeBldFlrRetryTimer);
+                const delayMs = FLR_BG_RETRY_DELAYS[attemptIdx];
+                activeBldFlrRetryTimer = setTimeout(async () => {
+                    activeBldFlrRetryTimer = null;
+                    if (myRenderSeq !== activeBldDetailRenderSeq) return;
+                    if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it && currentFacilitySelectedBld.hasFloorData) return;
+                    if (flrBody) {
+                        flrBody.innerHTML = `<tr><td colspan="5" style="padding: 14px; color: #0284c7; font-weight: 700;">🔄 층별현황 백그라운드 자동 재조회 중... (${attemptIdx + 1}/${FLR_BG_RETRY_DELAYS.length})</td></tr>`;
+                    }
+                    const retryItems = await fetchFlrReliably(true).catch(() => []);
+                    if (myRenderSeq !== activeBldDetailRenderSeq) return;
+                    applyFlrItemsAndUpdate(retryItems, attemptIdx + 1);
+                }, delayMs);
+            };
+
+            const applyFlrItemsAndUpdate = (flrItems, retryCount = 0) => {
                 if (myRenderSeq !== activeBldDetailRenderSeq) return;
                 let filteredFlr = filterFlrForSelectedDong(flrItems);
 
+                if (filteredFlr.length > 0) {
+                    if (activeBldFlrRetryTimer) {
+                        clearTimeout(activeBldFlrRetryTimer);
+                        activeBldFlrRetryTimer = null;
+                    }
+                    if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
+                        currentFacilitySelectedBld.hasFloorData = true;
+                    }
+                } else {
+                    if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
+                        currentFacilitySelectedBld.hasFloorData = false;
+                    }
+                }
+
                 if (flrBody) {
                     if (filteredFlr.length === 0) {
-                        flrBody.innerHTML = '<tr><td colspan="5" style="padding: 14px; color: #64748b;">등록된 층별현황 정보가 없습니다.</td></tr>';
+                        if (retryCount < FLR_BG_RETRY_DELAYS.length) {
+                            const waitSec = Math.round(FLR_BG_RETRY_DELAYS[retryCount] / 1000);
+                            flrBody.innerHTML = `<tr><td colspan="5" style="padding: 14px; color: #0284c7; font-weight: 700;">⏳ 층별현황 응답 지연 — ${waitSec}초 후 자동 재조회합니다 (${retryCount + 1}/${FLR_BG_RETRY_DELAYS.length})</td></tr>`;
+                            scheduleFlrBgRetry(retryCount);
+                        } else {
+                            flrBody.innerHTML = '<tr><td colspan="5" style="padding: 14px; color: #64748b;">등록된 층별현황 정보가 없습니다. (주소를 다시 검색하면 재조회됩니다)</td></tr>';
+                        }
                     } else {
                         const getFlrOrderGroup = (f) => {
                             const gb = String(f.flrGbCd || '').trim();
@@ -22977,6 +23042,33 @@
                     ? { text: bgSeoulSp.style === 'none' ? '' : bgSeoulSp.text, detail: bgSeoulSp.detail }
                     : { text: finalSpText, detail: finalSpDetail };
                 renderFireFacilitiesPanel(evaluateAllFireFacilities(it, refinedLedgerType, effectiveContext, effectiveBldName, filteredFlr, spForBgFac));
+            };
+
+            if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
+                currentFacilitySelectedBld.hasFloorData = false;
+                currentFacilitySelectedBld.retryFloorFetch = async (showNotice = false) => {
+                    if (myRenderSeq !== activeBldDetailRenderSeq) return;
+                    if (activeBldFlrRetryTimer) {
+                        clearTimeout(activeBldFlrRetryTimer);
+                        activeBldFlrRetryTimer = null;
+                    }
+                    if (flrBody) {
+                        flrBody.innerHTML = '<tr><td colspan="5" style="padding: 14px; color: #0284c7; font-weight: 700;">🔄 층별현황을 다시 조회하고 있습니다...</td></tr>';
+                    }
+                    const retryItems = await fetchFlrReliably(true).catch(() => []);
+                    if (myRenderSeq !== activeBldDetailRenderSeq) return;
+                    applyFlrItemsAndUpdate(retryItems, 0);
+                    if (showNotice) {
+                        const ok = currentFacilitySelectedBld && currentFacilitySelectedBld.hasFloorData;
+                        showToast(ok ? '층별현황 재조회가 완료되어 반영되었습니다.' : '층별현황 응답이 지연되어 백그라운드 자동 재조회를 진행합니다.');
+                    }
+                };
+            }
+
+            // (A) 층별현황 도착 즉시 표 렌더링 + 6번 용도 맵 갱신 + 스프링클러/소방시설 정밀 보정
+            activeBldDetailBgPending = true;
+            const flrBgTask = fetchFlrReliably(false).then((flrItems) => {
+                applyFlrItemsAndUpdate(flrItems, 0);
             });
 
             // (B) 용도지역 / 용도지구 / 구역: 층별현황 소켓 우선 확보 후 150ms 뒤 병렬 조회
@@ -24022,6 +24114,8 @@
             facilitySearchForm.addEventListener('submit', (e) => {
                 e.preventDefault();
                 if (facilitySearchInput) {
+                    // 사용자가 주소를 재조회(검색)할 때 층별현황 캐시를 비워 최신 데이터를 다시 수집
+                    lotFlrFullCache.clear();
                     searchFacility(facilitySearchInput.value);
                 }
             });
@@ -24163,6 +24257,9 @@
                 if (alreadyLoadedSame) {
                     if (facilitySearchInput) facilitySearchInput.value = addrVal;
                     if (bldContainer) bldContainer.style.display = 'flex';
+                    if (currentFacilitySelectedBld && !currentFacilitySelectedBld.hasFloorData && typeof currentFacilitySelectedBld.retryFloorFetch === 'function') {
+                        currentFacilitySelectedBld.retryFloorFetch(false);
+                    }
                 } else if (addrVal && facilitySearchInput) {
                     facilitySearchInput.value = addrVal;
                     searchFacility(addrVal);
