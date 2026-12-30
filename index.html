@@ -22929,8 +22929,13 @@
                         aptHallBadgeEl.style.display = 'inline-flex';
                         if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
                             currentFacilitySelectedBld.aptHallType = flrHall;
-                            const tObjHall = tabs.find(t => t.id === (currentFacilitySelectedBld.appliedTabId || activeTabId));
-                            if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = flrHall;
+                            const appliedId = currentFacilitySelectedBld.appliedTabId;
+                            if (appliedId) {
+                                syncAptHallTypeToTitleLoc(flrHall, appliedId);
+                            } else {
+                                const tObjHall = tabs.find(t => t.id === activeTabId);
+                                if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = flrHall;
+                            }
                         }
                     }
                 }
@@ -23000,8 +23005,13 @@
                 aptHallBadgeEl.dataset.kaptConfirmed = '1';
                 if (currentFacilitySelectedBld && currentFacilitySelectedBld.item === it) {
                     currentFacilitySelectedBld.aptHallType = kaptHallType;
-                    const tObjHall = tabs.find(t => t.id === (currentFacilitySelectedBld.appliedTabId || activeTabId));
-                    if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = kaptHallType;
+                    const appliedId = currentFacilitySelectedBld.appliedTabId;
+                    if (appliedId) {
+                        syncAptHallTypeToTitleLoc(kaptHallType, appliedId);
+                    } else {
+                        const tObjHall = tabs.find(t => t.id === activeTabId);
+                        if (tObjHall && tObjHall.data) tObjHall.data.bldAptHallType = kaptHallType;
+                    }
                 }
             }).catch(() => {});
 
@@ -24367,8 +24377,12 @@
                     (((currentFacilitySelectedBld.sprinklerText || '').includes('(해당 층)') || (currentFacilitySelectedBld.sprinklerText || '').includes('확인필요')) && !currentFacilitySelectedBld.sprinklerConfirmedFloor) ? '' : (currentFacilitySelectedBld.sprinklerDetail || ''),
                     it.mainPurpsCdNm || '',
                     it.etcPurps || '',
-                    (it.bldNm || currentFacilitySelectedBld.bldName || '').trim()
+                    (it.bldNm || currentFacilitySelectedBld.bldName || '').trim(),
+                    resolvedHallType
                 );
+                if (currentFacilitySelectedBld && resolvedHallType) {
+                    currentFacilitySelectedBld.aptHallType = resolvedHallType;
+                }
 
                 // 6번 층별현황도 바뀐 주소의 건축물 층수·용도·제목으로 완전히 갱신
                 if (currentFacilitySelectedBld) {
@@ -28822,8 +28836,41 @@
             return '일반건축물';
         }
 
-        // 1번 구/동 명칭(titleLocInput)에 '자치구 + 대장종류' 반영 (예: "강남구 일반건축물", "강서구 복합건축물", "구로구 오피스텔", "서초구 다가구주택")
-        function updateTitleLocWithLedgerType(ledgerType) {
+        function formatLedgerTypeWithAptHall(ledgerType, aptHallType = '') {
+            const base = String(ledgerType || '').trim();
+            const hall = String(aptHallType || '').trim();
+            if (!base) return '';
+            if (hall && /아파트/.test(base) && !/\((?:계단식|복도식|복합식|혼합식)\)/.test(base)) {
+                return `${base}(${hall})`;
+            }
+            return base;
+        }
+
+        function syncAptHallTypeToTitleLoc(hallType, targetTabId = activeTabId) {
+            const hall = String(hallType || '').trim();
+            if (!hall) return;
+            const tObj = tabs.find(t => t.id === targetTabId);
+            if (tObj && tObj.data) {
+                tObj.data.bldAptHallType = hall;
+                if (tObj.data.titleLoc && /아파트/.test(tObj.data.titleLoc)) {
+                    tObj.data.titleLoc = tObj.data.titleLoc.replace(/아파트(?:\((?:계단식|복도식|복합식|혼합식)\))?/, `아파트(${hall})`);
+                }
+            }
+            if (targetTabId === activeTabId && titleLocInput) {
+                const cur = titleLocInput.value.trim();
+                if (cur && /아파트/.test(cur)) {
+                    const nextVal = cur.replace(/아파트(?:\((?:계단식|복도식|복합식|혼합식)\))?/, `아파트(${hall})`);
+                    if (nextVal !== cur) {
+                        titleLocInput.value = nextVal;
+                        ensureHeaderTagInMemo();
+                        triggerUpdateDebounced();
+                    }
+                }
+            }
+        }
+
+        // 1번 구/동 명칭(titleLocInput)에 '자치구 + 대장종류' 반영 (예: "강남구 일반건축물", "광진구 아파트(복도식)", "구로구 오피스텔")
+        function updateTitleLocWithLedgerType(ledgerType, aptHallType = '') {
             if (!ledgerType || !titleLocInput) return;
             const curLoc = titleLocInput.value.trim();
             const addrVal = eventAddrInput ? eventAddrInput.value.trim() : '';
@@ -28835,17 +28882,20 @@
                 if (guMatch) gu = guMatch[1];
             }
 
+            const resolvedHall = String(aptHallType || (currentFacilitySelectedBld && currentFacilitySelectedBld.aptHallType) || '').trim();
+            const displayLedger = formatLedgerTypeWithAptHall(ledgerType, resolvedHall);
+
             if (gu) {
-                titleLocInput.value = `${gu} ${ledgerType}`;
+                titleLocInput.value = `${gu} ${displayLedger}`;
                 lastExtractedDistrictWithSpace = `${gu} `;
             } else {
-                titleLocInput.value = ledgerType;
+                titleLocInput.value = displayLedger;
             }
             ensureHeaderTagInMemo();
         }
 
         // 탭별로 독립적인 건축물 현황 값 세팅 및 층별 현황판 연동 헬퍼 함수
-        function applyFetchedBuildingDataToTab(targetTabId, strctNm, grndFlr, ugrndFlr, totArea, useAprDay, statusLabel = '', sprinklerInfo = '', ledgerType = '', sprinklerDetail = '', mainPurpsCdNm = '', etcPurps = '', bldName = '') {
+        function applyFetchedBuildingDataToTab(targetTabId, strctNm, grndFlr, ugrndFlr, totArea, useAprDay, statusLabel = '', sprinklerInfo = '', ledgerType = '', sprinklerDetail = '', mainPurpsCdNm = '', etcPurps = '', bldName = '', aptHallType = '') {
             const targetTab = tabs.find(t => t.id === targetTabId);
             if (!targetTab) return;
 
@@ -28876,19 +28926,22 @@
             targetTab.data.bldMainPurps = mainPurpsCdNm || '';
             targetTab.data.bldEtcPurps = etcPurps || '';
             targetTab.data.bldName = (bldName || '').trim();
+            const cleanAptHall = (aptHallType || '').trim();
+            targetTab.data.bldAptHallType = cleanAptHall;
             targetTab.data.bldFetchStatus = statusMsg;
             targetTab.data.bldFetchStatusColor = '#059669';
 
             if (ledgerType) {
-                const curLoc = (targetTab.data.titleLoc || '').trim();
+                const curLoc = (targetTab.data.titleLoc || (activeTabId === targetTabId && titleLocInput ? titleLocInput.value : '') || '').trim();
                 let gu = extractDistrictOnly(curLoc);
                 if (!gu || (!gu.endsWith('구') && !gu.endsWith('시') && !gu.endsWith('군'))) {
-                    const addrVal = targetTab.data.eventAddr || '';
-                    const rawMapVal = targetTab.data.safetyMapRaw || '';
+                    const addrVal = targetTab.data.eventAddr || (activeTabId === targetTabId && eventAddrInput ? eventAddrInput.value : '') || '';
+                    const rawMapVal = targetTab.data.safetyMapRaw || (activeTabId === targetTabId && safetyMapRawInput ? safetyMapRawInput.value : '') || '';
                     const guMatch = `${curLoc} ${addrVal} ${rawMapVal}`.match(/(종로구|중구|용산구|성동구|광진구|동대문구|중랑구|성북구|강북구|도봉구|노원구|은평구|서대문구|마포구|양천구|강서구|구로구|금천구|영등포구|동작구|관악구|서초구|강남구|송파구|강동구|[가-힣]{1,5}구)/);
                     if (guMatch) gu = guMatch[1];
                 }
-                targetTab.data.titleLoc = gu ? `${gu} ${ledgerType}` : ledgerType;
+                const displayLedger = formatLedgerTypeWithAptHall(ledgerType, cleanAptHall);
+                targetTab.data.titleLoc = gu ? `${gu} ${displayLedger}` : displayLedger;
             }
 
             if (targetTab.floorState) {
@@ -29509,7 +29562,10 @@
                 const spResult = await checkSprinklerInstalledFromApi(combinedContext, useAprDayFinal, bldNameHint || bestItem.bldNm || '', roadFullKeyword, ledgerType, grndFlrCnt, totArea, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '', archArea, bestItem.dongNm || '');
                 const spInstalled = (typeof spResult === 'object' && spResult) ? (spResult.text || '') : (spResult || '');
                 const spDetail = (typeof spResult === 'object' && spResult) ? (spResult.detail || '') : '';
-                applyFetchedBuildingDataToTab(reqTabId, strctCdNm, grndFlrCnt, ugrndFlrCnt, totArea, useAprDayFinal, matchedTitle, spInstalled, ledgerType, spDetail, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '', (bldPart || '').trim());
+                const autoAptHall = (typeof detectApartmentHallType === 'function')
+                    ? detectApartmentHallType(bestItem, ledgerType, (bldPart || '').trim())
+                    : '';
+                applyFetchedBuildingDataToTab(reqTabId, strctCdNm, grndFlrCnt, ugrndFlrCnt, totArea, useAprDayFinal, matchedTitle, spInstalled, ledgerType, spDetail, bestItem.mainPurpsCdNm || '', bestItem.etcPurps || '', (bldPart || '').trim(), autoAptHall);
                 return;
             }
 
