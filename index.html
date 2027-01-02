@@ -584,7 +584,7 @@
             border: 1.5px solid #cbd5e1;
             background: #f1f5f9;
             color: #334155;
-            font-size: 12.5px;
+            font-size: 14px;
             font-weight: 800;
             cursor: pointer;
             flex-shrink: 0;
@@ -840,13 +840,13 @@
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 5px;
-            padding: 9px 7px;
+            gap: 6px;
+            padding: 9px 8px;
             border-radius: 10px;
             border: 2px solid #cbd5e1;
             background: #f8fafc;
             color: #334155;
-            font-size: 12.5px;
+            font-size: 15px;
             font-weight: 800;
             cursor: pointer;
             transition: all 0.15s ease;
@@ -901,8 +901,8 @@
                 grid-template-columns: repeat(3, minmax(0, 1fr));
             }
             .fac-cat-chip {
-                font-size: 12px;
-                padding: 8px 6px;
+                font-size: 13.5px;
+                padding: 8px 5px;
             }
         }
         .sp-res-tab-btn {
@@ -4400,7 +4400,7 @@
                                 <span id="facilityModalHeroIcon" style="font-size: 26px; line-height: 1;">🌉</span>
                             </div>
                             <h1 id="facilityModalHeroTitle" style="font-size: clamp(20px, 4.3vw, 26px); font-weight: 900; color: #0f172a; letter-spacing: -0.03em; margin: 0;">시설물 제원 및 현황정보 검색</h1>
-                            <div id="facilityModalHeroSub" style="font-size: 13.5px; font-weight: 700; color: #475569; letter-spacing: -0.02em; margin-top: -4px;">(건축물 대장, 터널, 지하차도, 대교, 지하철, 산, 숙박업)</div>
+                            <div id="facilityModalHeroSub" style="font-size: 13.5px; font-weight: 700; color: #475569; letter-spacing: -0.02em; margin-top: -4px;">(건축물 대장, 터널, 지하차도, 대교, 지하철, 산, 숙박시설)</div>
 
                             <!-- 검색 대상 체크 선택 영역 -->
                             <div id="facilityCategoryFilterWrap" class="fac-cat-filter-wrap" role="group" aria-label="시설물 검색 분류 선택">
@@ -4435,7 +4435,7 @@
                                     </button>
                                     <button type="button" class="fac-cat-chip" data-fac-cat="lodging" aria-pressed="false">
                                         <span class="fac-cat-chk-box">✔</span>
-                                        <span>🏨 숙박업</span>
+                                        <span>🏨 숙박시설</span>
                                     </button>
                                 </div>
                             </div>
@@ -25633,7 +25633,7 @@
         const FACILITY_CATEGORY_UI = {
             '': {
                 label: '전체 통합검색',
-                placeholder: '시설물(터널·지하차도·대교·지하철·산·숙박업) 또는 주소를 입력하세요',
+                placeholder: '시설물(터널·지하차도·대교·지하철·산·숙박시설) 또는 주소를 입력하세요',
                 noResHint: '예: 테헤란로 152, 구기터널, 양재지하차도, 마포대교, 서울역, 북한산 등을 입력해 보세요.'
             },
             building: {
@@ -25667,8 +25667,8 @@
                 noResHint: '예: 북한산, 관악산, 도봉산, 아차산, 남산, 우장산 등을 입력해 보세요.'
             },
             lodging: {
-                label: '✔ 숙박업 선택됨',
-                placeholder: '숙박업·외국인민박 명칭 또는 주소를 입력하세요 (예: 신라호텔, 위드유게스트하우스, 역삼로17길 25)',
+                label: '✔ 숙박시설 선택됨',
+                placeholder: '숙박시설(호텔·여관·외국인민박) 명칭 또는 주소를 입력하세요 (예: 신라호텔, 위드유게스트하우스, 역삼로17길 25)',
                 noResHint: '예: 신라호텔, 롯데호텔, 아늑, 산수장여관, 역삼로17길 25, 역삼동 744-8 등을 입력해 보세요.'
             }
         };
@@ -25782,7 +25782,7 @@
                 if (hdrTitle) hdrTitle.textContent = '시설물(터널, 대교 등) 정보';
                 if (heroIcon) heroIcon.textContent = '🌉';
                 if (heroTitle) heroTitle.textContent = '시설물 제원 및 현황정보 검색';
-                if (heroSub) heroSub.textContent = '(건축물 대장, 터널, 지하차도, 대교, 지하철, 산, 숙박업)';
+                if (heroSub) heroSub.textContent = '(건축물 대장, 터널, 지하차도, 대교, 지하철, 산, 숙박시설)';
                 const catWrapFac = document.getElementById('facilityCategoryFilterWrap');
                 if (catWrapFac) catWrapFac.style.display = 'flex';
                 updateFacilityCategoryUI(selectedFacilityCategory, false);
@@ -26138,7 +26138,7 @@
                         fileNamePrefix = `건축물정보_${bName.replace(/[\/\s()]/g, '_')}`;
                     } else if (isLodgingVisible) {
                         target = document.getElementById('facilityLodgingResultContainer');
-                        fileNamePrefix = `숙박업정보_${(document.getElementById('facLodgingName')?.textContent || '숙박업').replace(/[\/\s()]/g, '_')}`;
+                        fileNamePrefix = `숙박시설정보_${(document.getElementById('facLodgingName')?.textContent || '숙박시설').replace(/[\/\s()]/g, '_')}`;
                     } else if (isMtnVisible) {
                         target = document.getElementById('facilityMountainResultContainer');
                         fileNamePrefix = `산정보_${document.getElementById('facMountainName')?.textContent || '산'}`;
