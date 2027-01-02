@@ -123,17 +123,19 @@
         .header-btn:hover {
             background: #334155;
         }
-        #historyModalOpenBtn,
         #resetModalOpenBtn {
+            margin-left: auto;
+            margin-bottom: 4px;
             background: #ffffff;
             border: 1.5px solid #cbd5e1;
             color: #0f172a;
             font-weight: 800;
-            border-radius: 8px;
-            padding: 5px 9px;
-            font-size: 11.5px;
-            line-height: 1.22;
-            white-space: normal;
+            border-radius: 6px;
+            padding: 5px 11px;
+            font-size: 12px;
+            line-height: 1.2;
+            white-space: nowrap;
+            flex-shrink: 0;
             text-align: center;
             justify-content: center;
             gap: 5px;
@@ -144,6 +146,7 @@
             display: inline-block;
             text-align: center;
             line-height: 1.2;
+            white-space: nowrap;
         }
         @media (max-width: 640px) {
             header.app-header {
@@ -163,21 +166,22 @@
                 padding: 2px 5px;
                 flex-shrink: 0;
             }
-            #historyModalOpenBtn,
             #resetModalOpenBtn {
-                padding: 4px 7px;
+                padding: 4px 8px;
                 font-size: 11px;
                 gap: 4px;
             }
+            .manual-tab-btn {
+                padding: 5px 9px;
+                font-size: 11.5px;
+            }
         }
-        #historyModalOpenBtn:hover,
         #resetModalOpenBtn:hover {
             background: #e2e8f0;
             border-color: #94a3b8;
             color: #0f172a;
             transform: translateY(-1px);
         }
-        #historyModalOpenBtn:active,
         #resetModalOpenBtn:active {
             transform: scale(0.96);
         }
@@ -241,8 +245,6 @@
             background: #475569;
         }
         .manual-tab-btn {
-            margin-left: auto;
-            margin-bottom: 4px;
             background: #facc15;
             color: #0f172a;
             border: 1.5px solid #fef08a;
@@ -3542,15 +3544,14 @@
                 <span class="brand-title">AI 스마트 재난상황관리 시스템</span>
             </div>
             <div class="hdr-btns">
-                <button id="historyModalOpenBtn" type="button" class="header-btn"><span>📋</span><span class="hdr-btn-label">이전 기록<br>불러오기</span></button>
-                <button id="resetModalOpenBtn" type="button" class="header-btn"><span>🔄</span><span class="hdr-btn-label">현재 탭<br>초기화</span></button>
+                <button id="manualPdfBtn" type="button" class="manual-tab-btn" title="사용메뉴얼 PDF 새 창으로 열기">📖 사용메뉴얼</button>
             </div>
         </header>
 
         <div class="tab-bar">
             <div id="tabList" style="display: flex; gap: 4px;"></div>
             <button id="addTabBtn" type="button" class="add-tab-btn">+ 탭 추가</button>
-            <button id="manualPdfBtn" type="button" class="manual-tab-btn" title="사용메뉴얼 PDF 새 창으로 열기">📖 사용메뉴얼</button>
+            <button id="resetModalOpenBtn" type="button" class="header-btn"><span>🔄</span><span class="hdr-btn-label">현재 탭 초기화</span></button>
         </div>
 
         <main class="workspace">
@@ -3818,7 +3819,6 @@
                         </div>
                         <div style="display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0;">
                             <button id="memoCopyBtn" type="button" class="memo-btn memo-btn-copy">메모 복사</button>
-                            <button id="memoHistoryBtn" type="button" class="memo-btn memo-btn-history">이전 기록</button>
                         </div>
                     </div>
                     <textarea id="pMemoInput" rows="3" style="min-height: 56px; font-size: 12.5px; font-weight: 700;" autocomplete="off"></textarea>
@@ -36312,6 +36312,7 @@
             let currentScale = 1.0;
             let renderToken = 0;
             let resizeTimer = null;
+            let lastRenderedWidth = 0;
 
             function getAvailableWidth() {
                 const cs = window.getComputedStyle(container);
@@ -36330,11 +36331,15 @@
                 zoomLabel.textContent = isFitMode ? '맞춤' : (Math.round((displayScale || currentScale) * 100) + '%');
             }
 
-            async function renderAllPages() {
+            async function renderAllPages(preserveScroll = false) {
                 if (!pdfDoc) return;
                 const myToken = ++renderToken;
+                const prevScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+                const prevMaxScroll = Math.max(1, (document.documentElement.scrollHeight || 1) - window.innerHeight);
+                const scrollRatio = preserveScroll && prevScrollY > 0 ? Math.min(1, prevScrollY / prevMaxScroll) : 0;
+                lastRenderedWidth = Math.round(getAvailableWidth());
                 container.innerHTML = '';
-                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
 
                 for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
                     if (myToken !== renderToken) return;
@@ -36376,6 +36381,10 @@
                         transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null
                     }).promise;
                 }
+                if (preserveScroll && scrollRatio > 0 && myToken === renderToken) {
+                    const nextMaxScroll = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+                    window.scrollTo(0, Math.round(nextMaxScroll * scrollRatio));
+                }
             }
 
             async function init() {
@@ -36415,16 +36424,16 @@
             document.getElementById('zoomInBtn').addEventListener('click', () => {
                 isFitMode = false;
                 currentScale = Math.min(3.0, +(currentScale + 0.2).toFixed(2));
-                renderAllPages();
+                renderAllPages(true);
             });
             document.getElementById('zoomOutBtn').addEventListener('click', () => {
                 isFitMode = false;
                 currentScale = Math.max(0.25, +(currentScale - 0.2).toFixed(2));
-                renderAllPages();
+                renderAllPages(true);
             });
             document.getElementById('zoomFitBtn').addEventListener('click', () => {
                 isFitMode = true;
-                renderAllPages();
+                renderAllPages(true);
             });
             document.getElementById('printBtn').addEventListener('click', () => window.print());
             document.getElementById('downloadBtn').addEventListener('click', async () => {
@@ -36463,10 +36472,18 @@
 
             window.addEventListener('resize', () => {
                 if (!isFitMode || !pdfDoc) return;
+                // 모바일 손가락 핀치 줌 확대 상태에서는 재렌더링(스크롤 초기화) 금지
+                if (window.visualViewport && window.visualViewport.scale > 1.02) return;
+                const nextWidth = Math.round(getAvailableWidth());
+                // 모바일 스크롤 시 주소창 숨김/표시로 높이만 변하는 resize는 무시 (실제 가로폭 변경 시에만 재렌더링)
+                if (lastRenderedWidth > 0 && Math.abs(nextWidth - lastRenderedWidth) < 24) return;
                 clearTimeout(resizeTimer);
                 resizeTimer = setTimeout(() => {
-                    renderAllPages();
-                }, 150);
+                    if (window.visualViewport && window.visualViewport.scale > 1.02) return;
+                    const settledWidth = Math.round(getAvailableWidth());
+                    if (lastRenderedWidth > 0 && Math.abs(settledWidth - lastRenderedWidth) < 24) return;
+                    renderAllPages(true);
+                }, 200);
             });
 
             init();
@@ -36598,11 +36615,14 @@
             closeModal(document.getElementById('deleteTabModal'));
         });
 
-        document.getElementById('historyModalOpenBtn').addEventListener('click', () => {
-            saveCurrentTabData();
-            renderHistoryModal();
-            openModal(document.getElementById('historyModal'));
-        });
+        const historyModalOpenBtnEl = document.getElementById('historyModalOpenBtn');
+        if (historyModalOpenBtnEl) {
+            historyModalOpenBtnEl.addEventListener('click', () => {
+                saveCurrentTabData();
+                renderHistoryModal();
+                openModal(document.getElementById('historyModal'));
+            });
+        }
         document.getElementById('historyCloseBtn').addEventListener('click', () => closeModal(document.getElementById('historyModal')));
 
         function renderHistoryModal() {
@@ -36695,11 +36715,13 @@
             });
         }
 
-        memoHistoryBtn.addEventListener('click', () => {
-            saveCurrentTabData();
-            renderMemoHistoryModal();
-            openModal(document.getElementById('memoHistoryModal'));
-        });
+        if (memoHistoryBtn) {
+            memoHistoryBtn.addEventListener('click', () => {
+                saveCurrentTabData();
+                renderMemoHistoryModal();
+                openModal(document.getElementById('memoHistoryModal'));
+            });
+        }
         document.getElementById('memoHistoryCloseBtn').addEventListener('click', () => closeModal(document.getElementById('memoHistoryModal')));
 
         function renderMemoHistoryModal() {
